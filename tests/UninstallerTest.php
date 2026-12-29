@@ -35,4 +35,18 @@ final class UninstallerTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( ConnectionStore::OPTION ) );
 		$this->assertFalse( get_option( Authorization::CLIENT_OPTION ) );
 	}
+
+	/**
+	 * Deleting the plugin on a copy does not revoke the connection of the original store.
+	 */
+	public function test_leaves_the_original_store_connected(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		ConnectionKit::move_site( 'https://staging.example' );
+
+		( new Uninstaller( new OAuthServer() ) )->run();
+
+		$this->assertSame( array(), $kit->oauth->requests );
+		$this->assertFalse( get_option( ConnectionStore::OPTION ) );
+	}
 }

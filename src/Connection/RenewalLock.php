@@ -41,7 +41,7 @@ final class RenewalLock implements OAuthLock {
 	/**
 	 * Waits for the other processes, then refuses a pair one of them replaced.
 	 *
-	 * @throws TokensReplaced When the stored pair is another one.
+	 * @throws CallAgain When the stored pair is another one.
 	 */
 	public function acquire(): void {
 		$this->lock->acquire();
@@ -50,7 +50,7 @@ final class RenewalLock implements OAuthLock {
 		if ( $this->store->get()?->refresh_token !== $this->connection->refresh_token ) {
 			$this->lock->release();
 
-			throw new TokensReplaced( 'Another process replaced the tokens.' );
+			throw new CallAgain( 'Another process replaced the tokens.' );
 		}
 
 		$this->unfinished = true;
@@ -74,6 +74,13 @@ final class RenewalLock implements OAuthLock {
 		$this->connection = $this->connection->with_tokens( $access_token, $refresh_token, $expires_at );
 		$this->store->save( $this->connection );
 		$this->unfinished = false;
+	}
+
+	/**
+	 * Refresh token in force for the SDK.
+	 */
+	public function refresh_token(): string {
+		return $this->connection->refresh_token;
 	}
 
 	/**

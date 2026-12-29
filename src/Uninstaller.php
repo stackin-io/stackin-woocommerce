@@ -34,7 +34,7 @@ final class Uninstaller {
 	public function run(): void {
 		$connection = ( new ConnectionStore( new Cipher() ) )->stored();
 
-		if ( null !== $connection && '' !== $connection->refresh_token ) {
+		if ( null !== $connection && '' !== $connection->refresh_token && $connection->belongs_here() ) {
 			$this->server->revoke( $connection->refresh_token );
 		}
 

@@ -37,7 +37,7 @@ There is no published release yet, so the plugin is not on wordpress.org and has
 
 The merchant approves the connection on a Stackin page (OAuth2 with PKCE) and picks one company and the environment there. The store registers its own OAuth client once and keeps the client id.
 
-- The tokens are stored encrypted with a key derived from the salts of `wp-config.php`. The encryption protects a leaked database dump, not a site where someone else runs code.
+- The tokens are stored encrypted with a key derived from the salts of `wp-config.php`. When the salts are defined there, the encryption protects a leaked database dump. It does not protect a site where someone else runs code.
 - Every renewal replaces both tokens. The new pair is saved before it is used, under a database lock that all PHP processes of the store share. A daily Action Scheduler job uses the connection, because a refresh token expires after 30 days without use.
 - To connect with an API key, define it in `wp-config.php`. It takes the place of the button, and the plugin does not store it:
 
@@ -46,6 +46,7 @@ The merchant approves the connection on a Stackin page (OAuth2 with PKCE) and pi
   ```
 
 - Disconnecting, or deleting the plugin, revokes the connection at Stackin.
+- The connection belongs to the address of the site. On a copy with another address the plugin sends nothing, and disconnecting it does not touch the original store.
 
 The admin address must use HTTPS; Stackin accepts plain HTTP only on `localhost`.
 

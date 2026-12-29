@@ -31,6 +31,7 @@ final class Connection {
 	 * @param string $refresh_token   Refresh token.
 	 * @param int    $expires_at      Unix time when the access token expires.
 	 * @param string $key_fingerprint Fingerprint of the API key, empty for OAuth.
+	 * @param string $site            Address of the site that connected, as current_site() gives it.
 	 */
 	public function __construct(
 		public readonly string $company_id,
@@ -43,7 +44,8 @@ final class Connection {
 		#[\SensitiveParameter]
 		public readonly string $refresh_token = '',
 		public readonly int $expires_at = 0,
-		public readonly string $key_fingerprint = ''
+		public readonly string $key_fingerprint = '',
+		public readonly string $site = ''
 	) {}
 
 	/**
@@ -62,8 +64,42 @@ final class Connection {
 			$this->client_id,
 			$access_token,
 			$refresh_token,
-			$expires_at
+			$expires_at,
+			$this->key_fingerprint,
+			$this->site
 		);
+	}
+
+	/**
+	 * The same connection for the address the site has now.
+	 */
+	public function for_current_site(): self {
+		return new self(
+			$this->company_id,
+			$this->company_name,
+			$this->tax_id,
+			$this->environment,
+			$this->client_id,
+			$this->access_token,
+			$this->refresh_token,
+			$this->expires_at,
+			$this->key_fingerprint,
+			self::current_site()
+		);
+	}
+
+	/**
+	 * Whether the site that connected is this one, and not the original of a copy.
+	 */
+	public function belongs_here(): bool {
+		return self::current_site() === $this->site;
+	}
+
+	/**
+	 * Address of this site without the scheme.
+	 */
+	public static function current_site(): string {
+		return untrailingslashit( (string) preg_replace( '#^https?://#i', '', (string) get_option( 'home' ) ) );
 	}
 
 	/**
@@ -92,7 +128,8 @@ final class Connection {
 			(string) ( $data['access_token'] ?? '' ),
 			(string) ( $data['refresh_token'] ?? '' ),
 			(int) ( $data['expires_at'] ?? 0 ),
-			(string) ( $data['key_fingerprint'] ?? '' )
+			(string) ( $data['key_fingerprint'] ?? '' ),
+			(string) ( $data['site'] ?? '' )
 		);
 	}
 

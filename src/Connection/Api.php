@@ -13,6 +13,7 @@ use Closure;
 use DateTimeImmutable;
 use Stackin\WooCommerce\Vendor\Stackin\Client;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ApiError;
+use Stackin\WooCommerce\Vendor\Stackin\Errors\ConnectionFailedError;
 use Stackin\WooCommerce\Vendor\Stackin\Invoice;
 use Stackin\WooCommerce\Vendor\Stackin\OAuth;
 
@@ -51,9 +52,9 @@ final class Api {
 	 */
 	public function call( string $client, Closure $operation ): mixed {
 		try {
-			return $this->attempt( $client, $operation );
-		} catch ( TokensReplaced ) {
-			return $this->attempt( $client, $operation );
+			return $this->attempt( $client, $operation, true );
+		} catch ( CallAgain ) {
+			return $this->attempt( $client, $operation, false );
 		}
 	}
 
@@ -80,12 +81,14 @@ final class Api {
 	 * @template R
 	 * @param class-string<C> $client    Class of the SDK client.
 	 * @param Closure(C): R   $operation Makes the request and returns its result.
+	 * @param bool            $may_repeat Whether an interrupted renewal asks for another attempt.
 	 * @return R
-	 * @throws TokensReplaced When another process renewed the tokens first.
-	 * @throws ApiError When the API refuses the request.
 	 * @throws ConnectionError When the store is not connected, or is not any more.
+	 * @throws CallAgain When another process renewed the tokens first, or the renewal got no answer.
+	 * @throws ApiError When the API refuses the request.
+	 * @throws ConnectionFailedError When the API does not answer.
 	 */
-	private function attempt( string $client, Closure $operation ): mixed {
+	private function attempt( string $client, Closure $operation, bool $may_repeat ): mixed {
 		$connection = $this->store->get();
 
 		if ( null === $connection ) {
@@ -97,28 +100,38 @@ final class Api {
 
 		try {
 			return $operation( $this->prepare( new $client( $credential, timeout: self::TIMEOUT, company: $connection->company_id ) ) );
-		} catch ( ApiError $error ) {
-			if ( null === $renewal || ! $renewal->failed() || ! in_array( $error->statusCode, array( 400, 401 ), true ) ) {
+		} catch ( ApiError | ConnectionFailedError $error ) {
+			if ( null === $renewal || ! $renewal->failed() ) {
 				throw $error;
 			}
 
-			$this->lose( $connection );
+			$status = $error instanceof ApiError ? $error->statusCode : 0;
 
-			throw new ConnectionError( 'lost' );
+			if ( in_array( $status, array( 400, 401 ), true ) ) {
+				$this->lose( $renewal->refresh_token() );
+
+				throw new ConnectionError( 'lost' );
+			}
+
+			if ( $may_repeat && ( 0 === $status || $status >= 500 ) ) {
+				throw new CallAgain( 'The renewal of the tokens got no answer.' );
+			}
+
+			throw $error;
 		}
 	}
 
 	/**
 	 * Records that Stackin refused the tokens, unless the store connected again meanwhile.
 	 *
-	 * @param Connection $connection Connection whose tokens were refused.
+	 * @param string $refresh_token Refresh token that was refused.
 	 */
-	private function lose( Connection $connection ): void {
+	private function lose( #[\SensitiveParameter] string $refresh_token ): void {
 		$this->lock->hold(
-			function () use ( $connection ): void {
+			function () use ( $refresh_token ): void {
 				$this->store->forget();
 
-				if ( $this->store->get()?->refresh_token === $connection->refresh_token ) {
+				if ( $this->store->get()?->refresh_token === $refresh_token ) {
 					$this->store->mark_revoked();
 				}
 			}

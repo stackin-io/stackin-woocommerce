@@ -31,10 +31,12 @@ final class SettingsTab {
 	public const CONNECT     = 'stackin_connect';
 	public const CONNECT_KEY = 'stackin_connect_key';
 	public const DISCONNECT  = 'stackin_disconnect';
+	public const SAME_STORE  = 'stackin_same_store';
 
 	private const NONCE         = 'stackin_nonce';
 	private const CONNECTED     = 'connected';
 	private const DISCONNECTED  = 'disconnected';
+	private const NOT_REVOKED   = 'not_revoked';
 	private const SIMPLES       = array( '1', '2', '4' );
 	private const NOTICE_PREFIX = 'stackin_notice_';
 
@@ -61,6 +63,7 @@ final class SettingsTab {
 		add_action( 'admin_post_' . self::CONNECT, array( $this, 'handle_connect' ) );
 		add_action( 'admin_post_' . self::CONNECT_KEY, array( $this, 'handle_connect_key' ) );
 		add_action( 'admin_post_' . self::DISCONNECT, array( $this, 'handle_disconnect' ) );
+		add_action( 'admin_post_' . self::SAME_STORE, array( $this, 'handle_same_store' ) );
 		add_action( 'admin_post_' . Authorization::CALLBACK_ACTION, array( $this, 'handle_callback' ) );
 	}
 
@@ -132,8 +135,22 @@ final class SettingsTab {
 	 */
 	public function handle_disconnect(): void {
 		$this->authorize( self::DISCONNECT );
-		$this->authorization->disconnect();
-		$this->leave( self::DISCONNECTED );
+
+		try {
+			$is_revoked = $this->authorization->disconnect();
+		} catch ( ConnectionError $error ) {
+			$this->leave( $error->reason );
+		}
+
+		$this->leave( $is_revoked ? self::DISCONNECTED : self::NOT_REVOKED );
+	}
+
+	/**
+	 * Keeps the connection after the merchant says that only the address of the store changed.
+	 */
+	public function handle_same_store(): void {
+		$this->authorize( self::SAME_STORE );
+		$this->finish( fn (): Connection => $this->authorization->confirm_site() );
 	}
 
 	/**
@@ -174,7 +191,7 @@ final class SettingsTab {
 	 * Warns on every admin screen that the store has to connect again.
 	 */
 	public function render_lost_notice(): void {
-		if ( ! current_user_can( self::CAPABILITY ) || ! in_array( $this->store->status(), array( ConnectionStore::REVOKED, ConnectionStore::UNREADABLE ), true ) ) {
+		if ( ! current_user_can( self::CAPABILITY ) || ! in_array( $this->store->status(), array( ConnectionStore::REVOKED, ConnectionStore::UNREADABLE, ConnectionStore::OTHER_SITE ), true ) ) {
 			return;
 		}
 
@@ -195,11 +212,17 @@ final class SettingsTab {
 			ConnectionStore::REVOKED    => __( 'Stackin refused the saved connection: it was revoked or it expired. Connect again.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionStore::UNREADABLE => __( 'The saved connection cannot be read, because the security keys of wp-config.php changed. Connect again.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionStore::OTHER_KEY  => __( 'The saved connection does not belong to the STACKIN_API_KEY of wp-config.php. Connect again to use this key.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionStore::OTHER_SITE => __( 'The address of this site is not the one that connected to Stackin, so the plugin sends nothing.', 'stackin-nfe-for-woocommerce' ),
 			default                     => '',
 		};
 
 		if ( '' !== $why ) {
 			printf( '<p><strong>%s</strong></p>', esc_html( $why ) );
+		}
+
+		if ( ConnectionStore::OTHER_SITE === $this->store->status() ) {
+			printf( '<p>%s</p>', esc_html__( 'If this is the same store and only its address changed, keep the connection. If this is a copy, such as a staging site, connect it separately: the original store stays connected.', 'stackin-nfe-for-woocommerce' ) );
+			$this->render_button( self::SAME_STORE, __( 'It is the same store', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
 		}
 
 		if ( $uses_key ) {
@@ -306,7 +329,11 @@ final class SettingsTab {
 			);
 		}
 
-		if ( ! in_array( (string) ( $readiness['tax_regime'] ?? '' ), self::SIMPLES, true ) ) {
+		$tax_regime = (string) ( $readiness['tax_regime'] ?? '' );
+
+		if ( '' === $tax_regime ) {
+			printf( '<p><strong>%s</strong></p>', esc_html__( 'The tax regime of the company is not set at Stackin. This plugin supports only the Simples Nacional and the MEI.', 'stackin-nfe-for-woocommerce' ) );
+		} elseif ( ! in_array( $tax_regime, self::SIMPLES, true ) ) {
 			printf(
 				'<p><strong>%s</strong></p>',
 				esc_html__( 'This plugin does not support the tax regime of this company: only the Simples Nacional and the MEI are supported.', 'stackin-nfe-for-woocommerce' )
@@ -382,6 +409,8 @@ final class SettingsTab {
 		return match ( $code ) {
 			self::CONNECTED                 => __( 'The store is connected to Stackin.', 'stackin-nfe-for-woocommerce' ),
 			self::DISCONNECTED              => __( 'The store is disconnected from Stackin.', 'stackin-nfe-for-woocommerce' ),
+			self::NOT_REVOKED               => __( 'The store is disconnected, but Stackin did not confirm that it ended the access. Remove this store from the connected apps at app.stackin.io.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::NOT_SAVED      => __( 'The database of the store did not save the change. Try again.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::DENIED         => __( 'The connection was not approved on Stackin.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::INVALID_STATE  => __( 'The answer does not belong to a connection you started, or it took too long. Connect again.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::INSECURE_SITE  => __( 'Stackin only connects a store whose admin address uses HTTPS.', 'stackin-nfe-for-woocommerce' ),

@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce\Connection;
 
+use RuntimeException;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ApiError;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ConnectionFailedError;
 
@@ -113,10 +114,17 @@ final class Authorization {
 			$client_id,
 			$tokens['access_token'],
 			$tokens['refresh_token'],
-			$tokens['expires_at']
+			$tokens['expires_at'],
+			site: Connection::current_site()
 		);
 
-		$this->replace( $connection );
+		try {
+			$this->replace( $connection );
+		} catch ( ConnectionError $error ) {
+			$this->server->revoke( $tokens['refresh_token'] );
+
+			throw $error;
+		}
 
 		return $connection;
 	}
@@ -137,7 +145,8 @@ final class Authorization {
 			$connection->company_name,
 			$connection->tax_id,
 			$connection->environment,
-			key_fingerprint: $this->store->key_fingerprint()
+			key_fingerprint: $this->store->key_fingerprint(),
+			site: Connection::current_site()
 		);
 
 		$this->replace( $connection );
@@ -147,9 +156,28 @@ final class Authorization {
 
 	/**
 	 * Forgets the connection and revokes its grant.
+	 *
+	 * @return bool Whether Stackin confirmed the revocation, true when there was none to ask for.
 	 */
-	public function disconnect(): void {
-		$this->replace( null );
+	public function disconnect(): bool {
+		return $this->replace( null );
+	}
+
+	/**
+	 * Keeps the connection of a store whose address changed.
+	 *
+	 * @throws ConnectionError When there is no such connection.
+	 */
+	public function confirm_site(): Connection {
+		$connection = $this->store->stored()?->for_current_site();
+
+		if ( null === $connection ) {
+			throw new ConnectionError( 'not_connected' );
+		}
+
+		$this->replace( $connection );
+
+		return $connection;
 	}
 
 	/**
@@ -233,28 +261,41 @@ final class Authorization {
 	}
 
 	/**
-	 * Swaps the stored connection and revokes the grant of the one that leaves.
+	 * Swaps the stored connection and revokes the grant of the one that leaves. The grant of another site stays: a copy never ends the connection of the original store.
+	 *
+	 * @param Connection|null $connection New connection, null to only remove.
+	 * @return bool Whether the grant that left was revoked, true when there was none.
+	 * @throws ConnectionError When the database does not take the change.
+	 */
+	private function replace( ?Connection $connection ): bool {
+		try {
+			$previous = $this->lock->hold( fn (): ?Connection => $this->swap( $connection ) );
+		} catch ( RuntimeException ) {
+			throw new ConnectionError( 'not_saved' );
+		}
+
+		if ( null === $previous || '' === $previous->refresh_token || ! $previous->belongs_here() ) {
+			return true;
+		}
+
+		return $previous->refresh_token === $connection?->refresh_token || $this->server->revoke( $previous->refresh_token );
+	}
+
+	/**
+	 * Swaps the stored connection and returns the one that leaves.
 	 *
 	 * @param Connection|null $connection New connection, null to only remove.
 	 */
-	private function replace( ?Connection $connection ): void {
-		$previous = $this->lock->hold(
-			function () use ( $connection ): ?Connection {
-				$this->store->forget();
-				$previous = $this->store->stored();
+	private function swap( ?Connection $connection ): ?Connection {
+		$this->store->forget();
+		$previous = $this->store->stored();
 
-				if ( null === $connection ) {
-					$this->store->clear();
-				} else {
-					$this->store->save( $connection );
-				}
-
-				return $previous;
-			}
-		);
-
-		if ( null !== $previous && '' !== $previous->refresh_token ) {
-			$this->server->revoke( $previous->refresh_token );
+		if ( null === $connection ) {
+			$this->store->clear();
+		} else {
+			$this->store->save( $connection );
 		}
+
+		return $previous;
 	}
 }

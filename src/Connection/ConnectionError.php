@@ -29,6 +29,7 @@ final class ConnectionError extends RuntimeException {
 	public const NO_COMPANY     = 'no_company';
 	public const MANY_COMPANIES = 'many_companies';
 	public const PERMISSIONS    = 'permissions';
+	public const NOT_SAVED      = 'not_saved';
 
 	/**
 	 * Takes the reason and what Stackin said about it.

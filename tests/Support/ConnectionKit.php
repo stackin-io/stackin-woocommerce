@@ -95,12 +95,22 @@ final class ConnectionKit {
 			'stackin-client',
 			'access-1',
 			$refresh_token,
-			time() + $expires_in
+			time() + $expires_in,
+			site: Connection::current_site()
 		);
 
 		$this->store->save( $connection );
 
 		return $connection;
+	}
+
+	/**
+	 * Changes the address of the site, which wp-env fixes in wp-config.php.
+	 *
+	 * @param string $url New address.
+	 */
+	public static function move_site( string $url ): void {
+		add_filter( 'option_home', static fn (): string => $url, 20 );
 	}
 
 	/**

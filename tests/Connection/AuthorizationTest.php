@@ -238,9 +238,61 @@ final class AuthorizationTest extends WP_UnitTestCase {
 		$kit = new ConnectionKit();
 		$kit->connect();
 
+		$this->assertTrue( $kit->authorization->disconnect() );
+		$this->assertSame( ConnectionStore::NONE, $kit->store->status() );
+		$this->assertSame( array( array( 'token' => 'refresh-1' ) ), $kit->oauth->sent( '/oauth/revoke' ) );
+	}
+
+	/**
+	 * A revocation Stackin did not confirm is told apart.
+	 */
+	public function test_reports_a_revocation_that_failed(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		$kit->oauth->will_answer( '/oauth/revoke', 503, array() );
+
+		$this->assertFalse( $kit->authorization->disconnect() );
+		$this->assertSame( ConnectionStore::NONE, $kit->store->status() );
+	}
+
+	/**
+	 * Disconnecting a copy leaves the original store connected.
+	 */
+	public function test_does_not_revoke_the_connection_of_the_original_store(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		ConnectionKit::move_site( 'https://staging.example' );
+
 		$kit->authorization->disconnect();
 
+		$this->assertSame( array(), $kit->oauth->requests );
 		$this->assertSame( ConnectionStore::NONE, $kit->store->status() );
+	}
+
+	/**
+	 * A store that only moved keeps its connection.
+	 */
+	public function test_keeps_the_connection_of_a_store_that_moved(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		ConnectionKit::move_site( 'https://nova.example' );
+
+		$kit->authorization->confirm_site();
+
+		$this->assertSame( 'refresh-1', $kit->store->get()?->refresh_token );
+		$this->assertSame( array(), $kit->oauth->requests );
+	}
+
+	/**
+	 * A grant the store could not save is revoked.
+	 */
+	public function test_revokes_a_grant_that_was_not_saved(): void {
+		$kit   = new ConnectionKit();
+		$query = $this->begin( $kit );
+		$kit->stackin->will_answer( 200, ConnectionKit::companies() );
+		add_filter( 'pre_update_option_' . ConnectionStore::OPTION, static fn ( $value, $old ) => $old, 10, 2 );
+
+		$this->assert_fails( ConnectionError::NOT_SAVED, fn () => $kit->authorization->complete( self::USER, $this->approval( $query['state'] ) ) );
 		$this->assertSame( array( array( 'token' => 'refresh-1' ) ), $kit->oauth->sent( '/oauth/revoke' ) );
 	}
 

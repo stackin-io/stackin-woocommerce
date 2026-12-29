@@ -69,6 +69,21 @@ final class ConnectionStoreTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A copy of the site at another address has no connection; another scheme is the same site.
+	 */
+	public function test_is_not_connected_at_another_address(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+
+		ConnectionKit::move_site( str_replace( 'http://', 'https://', (string) get_option( 'home' ) ) );
+		$this->assertSame( ConnectionStore::CONNECTED, $kit->store->status() );
+
+		ConnectionKit::move_site( 'https://staging.example' );
+		$this->assertNull( $kit->store->get() );
+		$this->assertSame( ConnectionStore::OTHER_SITE, $kit->store->status() );
+	}
+
+	/**
 	 * The key of wp-config.php wins over the tokens, and a changed key asks for a new connection.
 	 */
 	public function test_the_constant_overrides_the_tokens(): void {
@@ -78,7 +93,7 @@ final class ConnectionStoreTest extends WP_UnitTestCase {
 		$this->assertNull( $with_key->get() );
 		$this->assertSame( ConnectionStore::OTHER_KEY, $with_key->status() );
 
-		$with_key->save( new Connection( ConnectionKit::COMPANY_ID, 'Loja', '11222333000181', 'homologation', key_fingerprint: $with_key->key_fingerprint() ) );
+		$with_key->save( new Connection( ConnectionKit::COMPANY_ID, 'Loja', '11222333000181', 'homologation', key_fingerprint: $with_key->key_fingerprint(), site: Connection::current_site() ) );
 		$this->assertSame( ConnectionStore::CONNECTED, $with_key->status() );
 		$this->assertSame( ConnectionStore::OTHER_KEY, ( new ConnectionStore( new Cipher(), 'key-2' ) )->status() );
 		$this->assertSame( ConnectionStore::NONE, ( new ConnectionStore( new Cipher() ) )->status() );

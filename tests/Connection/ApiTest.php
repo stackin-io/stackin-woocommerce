@@ -71,7 +71,7 @@ final class ApiTest extends WP_UnitTestCase {
 		$kit->stackin->will_answer( 200, ConnectionKit::readiness() );
 
 		$stale = get_option( ConnectionStore::OPTION );
-		$kit->store->save( new Connection( ConnectionKit::COMPANY_ID, 'Loja', '11222333000181', 'homologation', 'stackin-client', 'access-2', 'refresh-2', time() + 3600 ) );
+		$kit->store->save( new Connection( ConnectionKit::COMPANY_ID, 'Loja', '11222333000181', 'homologation', 'stackin-client', 'access-2', 'refresh-2', time() + 3600, site: Connection::current_site() ) );
 		wp_cache_set( ConnectionStore::OPTION, $stale, 'options' );
 		$this->assertSame( 'refresh-1', $kit->store->get()?->refresh_token );
 
@@ -138,7 +138,7 @@ final class ApiTest extends WP_UnitTestCase {
 	public function test_keeps_the_connection_on_other_failures( int $expires_in, int $status ): void {
 		$kit = new ConnectionKit();
 		$kit->connect( $expires_in );
-		$kit->stackin->will_answer( $status, array( 'detail' => 'no' ) );
+		$kit->stackin->will_answer( $status, array( 'detail' => 'no' ) )->will_answer( $status, array( 'detail' => 'no' ) );
 
 		try {
 			$this->readiness( $kit );
@@ -148,6 +148,44 @@ final class ApiTest extends WP_UnitTestCase {
 		}
 
 		$this->assertSame( 'refresh-1', $kit->store->get()?->refresh_token );
+	}
+
+	/**
+	 * A renewal without an answer is repeated at once, while Stackin still takes the spent token.
+	 */
+	public function test_repeats_an_interrupted_renewal(): void {
+		$kit = new ConnectionKit();
+		$kit->connect( -10 );
+		$kit->stackin
+			->will_answer( 504, array() )
+			->will_answer( 200, $this->pair( 2 ) )
+			->will_answer( 200, ConnectionKit::readiness() );
+
+		$this->readiness( $kit );
+
+		$this->assertSame( 'refresh-2', $kit->store->get()?->refresh_token );
+		$this->assertSame( 0, $kit->stackin->pending() );
+	}
+
+	/**
+	 * A pair refused right after its renewal also ends the connection.
+	 */
+	public function test_records_a_connection_lost_after_a_renewal(): void {
+		$kit = new ConnectionKit();
+		$kit->connect( -10 );
+		$kit->stackin
+			->will_answer( 200, $this->pair( 2 ) )
+			->will_answer( 401, array( 'detail' => 'revoked' ) )
+			->will_answer( 400, array( 'detail' => array( 'error' => 'invalid_grant' ) ) );
+
+		try {
+			$this->readiness( $kit );
+			$this->fail( 'The refusal raised nothing.' );
+		} catch ( ConnectionError $error ) {
+			$this->assertSame( ConnectionError::LOST, $error->reason );
+		}
+
+		$this->assertSame( ConnectionStore::REVOKED, $kit->store->status() );
 	}
 
 	/**

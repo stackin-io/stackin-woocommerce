@@ -25,6 +25,7 @@ final class ConnectionStore {
 	public const REVOKED    = 'revoked';
 	public const UNREADABLE = 'unreadable';
 	public const OTHER_KEY  = 'other_key';
+	public const OTHER_SITE = 'other_site';
 
 	/**
 	 * Takes the cipher and the key of wp-config.php.
@@ -77,6 +78,10 @@ final class ConnectionStore {
 
 		if ( null === $connection ) {
 			return self::UNREADABLE;
+		}
+
+		if ( ! $connection->belongs_here() ) {
+			return self::OTHER_SITE;
 		}
 
 		if ( '' === $this->api_key ) {

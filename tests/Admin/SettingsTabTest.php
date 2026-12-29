@@ -217,6 +217,7 @@ final class SettingsTabTest extends WP_UnitTestCase {
 			'connect'     => array( 'handle_connect', SettingsTab::CONNECT ),
 			'connect key' => array( 'handle_connect_key', SettingsTab::CONNECT_KEY ),
 			'disconnect'  => array( 'handle_disconnect', SettingsTab::DISCONNECT ),
+			'same store'  => array( 'handle_same_store', SettingsTab::SAME_STORE ),
 			'callback'    => array( 'handle_callback', '' ),
 		);
 	}
