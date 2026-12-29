@@ -27,7 +27,15 @@ This plugin connects to Stackin (api.stackin.io and sdk.stackin.io), the service
 
 It sends nothing before you click Connect, and no data of your customers.
 
+Stackin sets the limits of its service: the production environment, for example, can depend on the plan of the company at Stackin. The plugin locks nothing by itself. Its settings tab shows what Stackin answers.
+
 Service of Stackin: [terms of use](https://app.stackin.io/terms), [privacy policy](https://app.stackin.io/privacy).
+
+== Source code ==
+
+The source code and the build tools are public: [stackin-io/stackin-woocommerce](https://github.com/stackin-io/stackin-woocommerce). Its CONTRIBUTING.md explains how to build this package and how to run the checks. Report a problem in its issues.
+
+The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and the libraries it needs, all under the MIT license, copied by [Strauss](https://github.com/BrianHenryIE/strauss) into the namespace of the plugin.
 
 == Changelog ==
 
