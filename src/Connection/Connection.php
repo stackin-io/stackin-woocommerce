@@ -20,18 +20,26 @@ final class Connection {
 	public const PRODUCTION   = 'production';
 
 	/**
+	 * Id of this approval, which stays when the tokens are renewed and changes when the store connects again.
+	 *
+	 * @var string
+	 */
+	public readonly string $id;
+
+	/**
 	 * Takes the parts; a connection has either tokens or the fingerprint of the key in wp-config.php.
 	 *
-	 * @param string $company_id      Company id at Stackin.
-	 * @param string $company_name    Company name.
-	 * @param string $tax_id          Company CNPJ, digits only.
-	 * @param string $environment     One of the environment constants.
-	 * @param string $client_id       OAuth client that holds the tokens.
-	 * @param string $access_token    Access token.
-	 * @param string $refresh_token   Refresh token.
-	 * @param int    $expires_at      Unix time when the access token expires.
-	 * @param string $key_fingerprint Fingerprint of the API key, empty for OAuth.
-	 * @param string $site            Address of the site that connected, as current_site() gives it.
+	 * @param string      $company_id      Company id at Stackin.
+	 * @param string      $company_name    Company name.
+	 * @param string      $tax_id          Company CNPJ, digits only.
+	 * @param string      $environment     One of the environment constants.
+	 * @param string      $client_id       OAuth client that holds the tokens.
+	 * @param string      $access_token    Access token.
+	 * @param string      $refresh_token   Refresh token.
+	 * @param int         $expires_at      Unix time when the access token expires.
+	 * @param string      $key_fingerprint Fingerprint of the API key, empty for OAuth.
+	 * @param string      $site            Address of the site that connected, as current_site() gives it.
+	 * @param string|null $id              Id of the approval, null for a new one.
 	 */
 	public function __construct(
 		public readonly string $company_id,
@@ -45,8 +53,11 @@ final class Connection {
 		public readonly string $refresh_token = '',
 		public readonly int $expires_at = 0,
 		public readonly string $key_fingerprint = '',
-		public readonly string $site = ''
-	) {}
+		public readonly string $site = '',
+		?string $id = null
+	) {
+		$this->id = $id ?? wp_generate_uuid4();
+	}
 
 	/**
 	 * The same connection with a renewed pair of tokens.
@@ -66,7 +77,8 @@ final class Connection {
 			$refresh_token,
 			$expires_at,
 			$this->key_fingerprint,
-			$this->site
+			$this->site,
+			$this->id
 		);
 	}
 
@@ -84,7 +96,8 @@ final class Connection {
 			$this->refresh_token,
 			$this->expires_at,
 			$this->key_fingerprint,
-			self::current_site()
+			self::current_site(),
+			$this->id
 		);
 	}
 
@@ -129,7 +142,8 @@ final class Connection {
 			(string) ( $data['refresh_token'] ?? '' ),
 			(int) ( $data['expires_at'] ?? 0 ),
 			(string) ( $data['key_fingerprint'] ?? '' ),
-			(string) ( $data['site'] ?? '' )
+			(string) ( $data['site'] ?? '' ),
+			(string) ( $data['id'] ?? '' )
 		);
 	}
 

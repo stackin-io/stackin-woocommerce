@@ -9,30 +9,41 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce;
 
+use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Authorization;
-use Stackin\WooCommerce\Connection\Cipher;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Panel\AccountStore;
+use Stackin\WooCommerce\Panel\Panel;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Revokes the connection and deletes what the plugin stored.
+ * Takes the store out of the panel, revokes the connection and deletes what the plugin stored.
  */
 final class Uninstaller {
 
 	/**
-	 * Takes the OAuth server that revokes the connection.
+	 * Takes its collaborators.
 	 *
-	 * @param OAuthServer $server OAuth server of Stackin.
+	 * @param OAuthServer     $server OAuth server of Stackin.
+	 * @param ConnectionStore $store  Storage of the connection.
+	 * @param Panel|null      $panel  Presence of the store in the panel, null without the bundled libraries.
 	 */
-	public function __construct( private readonly OAuthServer $server ) {}
+	public function __construct(
+		private readonly OAuthServer $server,
+		private readonly ConnectionStore $store,
+		private readonly ?Panel $panel
+	) {}
 
 	/**
 	 * Removes everything.
 	 */
 	public function run(): void {
-		$connection = ( new ConnectionStore( new Cipher() ) )->stored();
+		$this->panel?->leave();
+		$this->store->forget();
+
+		$connection = $this->store->stored();
 
 		if ( null !== $connection && '' !== $connection->refresh_token && $connection->belongs_here() ) {
 			$this->server->revoke( $connection->refresh_token );
@@ -40,5 +51,7 @@ final class Uninstaller {
 
 		delete_option( ConnectionStore::OPTION );
 		delete_option( Authorization::CLIENT_OPTION );
+		delete_option( AccountStore::OPTION );
+		delete_option( FieldRules::REQUIRE_OPTION );
 	}
 }

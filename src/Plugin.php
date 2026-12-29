@@ -11,6 +11,9 @@ namespace Stackin\WooCommerce;
 
 use Automattic\WooCommerce\Utilities\FeaturesUtil;
 use Stackin\WooCommerce\Admin\SettingsTab;
+use Stackin\WooCommerce\Checkout\BlockCheckout;
+use Stackin\WooCommerce\Checkout\ClassicCheckout;
+use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Api;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\Cipher;
@@ -18,6 +21,10 @@ use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Connection\KeepAlive;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Panel\AccountStore;
+use Stackin\WooCommerce\Panel\Panel;
+use Stackin\WooCommerce\Webhook\WebhookJob;
+use Stackin\WooCommerce\Webhook\WebhookRoute;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -39,7 +46,7 @@ final class Plugin {
 	public function register(): void {
 		add_action( 'before_woocommerce_init', array( $this, 'declare_compatibility' ) );
 		add_action( 'plugins_loaded', array( $this, 'boot' ) );
-		register_deactivation_hook( $this->file, array( KeepAlive::class, 'unschedule' ) );
+		register_deactivation_hook( $this->file, array( $this, 'deactivate' ) );
 	}
 
 	/**
@@ -83,16 +90,78 @@ final class Plugin {
 	}
 
 	/**
+	 * Takes the store out of the panel when the plugin is deactivated; the connection stays for the next activation.
+	 */
+	public function deactivate(): void {
+		KeepAlive::unschedule();
+		WebhookJob::unschedule();
+
+		if ( array() === $this->requirements()->unmet() ) {
+			require_once $this->libraries();
+
+			$this->panel( $this->connection_store() )->leave();
+		}
+	}
+
+	/**
+	 * Removes everything when the plugin is deleted. WooCommerce may already be gone.
+	 */
+	public function uninstall(): void {
+		$store = $this->connection_store();
+		$panel = null;
+
+		if ( is_readable( $this->libraries() ) ) {
+			require_once $this->libraries();
+
+			$panel = $this->panel( $store );
+		}
+
+		( new Uninstaller( new OAuthServer(), $store, $panel ) )->run();
+	}
+
+	/**
 	 * Builds the parts of the plugin and adds their hooks.
 	 */
 	private function start(): void {
-		$key   = defined( 'STACKIN_API_KEY' ) ? constant( 'STACKIN_API_KEY' ) : '';
-		$store = new ConnectionStore( new Cipher(), is_string( $key ) ? trim( $key ) : '' );
-		$lock  = new DatabaseLock();
-		$api   = new Api( $store, $lock );
+		$store         = $this->connection_store();
+		$api           = $this->api( $store );
+		$panel         = $this->panel( $store );
+		$accounts      = new AccountStore( new Cipher() );
+		$authorization = new Authorization( $store, new DatabaseLock(), new OAuthServer(), $api );
 
-		( new SettingsTab( $store, new Authorization( $store, $lock, new OAuthServer(), $api ), $api ) )->register();
-		( new KeepAlive( $store, $api ) )->register();
+		( new SettingsTab( $store, $authorization, $api, $panel, $accounts ) )->register();
+		( new KeepAlive( $store, $panel ) )->register();
+		( new WebhookRoute( $store, $accounts, new DatabaseLock( 5, 'webhook' ) ) )->register();
+		( new WebhookJob( $store, $authorization, $panel ) )->register();
+		( new BlockCheckout( new FieldRules( $store ) ) )->register();
+		( new ClassicCheckout( new FieldRules( $store ) ) )->register();
+	}
+
+	/**
+	 * Storage of the connection, with the key of wp-config.php.
+	 */
+	private function connection_store(): ConnectionStore {
+		$key = defined( 'STACKIN_API_KEY' ) ? constant( 'STACKIN_API_KEY' ) : '';
+
+		return new ConnectionStore( new Cipher(), is_string( $key ) ? trim( $key ) : '' );
+	}
+
+	/**
+	 * Calls to the API.
+	 *
+	 * @param ConnectionStore $store Storage of the connection.
+	 */
+	private function api( ConnectionStore $store ): Api {
+		return new Api( $store, new DatabaseLock() );
+	}
+
+	/**
+	 * Presence of the store in the panel.
+	 *
+	 * @param ConnectionStore $store Storage of the connection.
+	 */
+	private function panel( ConnectionStore $store ): Panel {
+		return new Panel( $store, $this->api( $store ), new AccountStore( new Cipher() ), new DatabaseLock( 0, 'panel' ) );
 	}
 
 	/**

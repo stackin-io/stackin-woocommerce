@@ -16,6 +16,8 @@ use Stackin\WooCommerce\Connection\Connection;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Panel\AccountStore;
+use Stackin\WooCommerce\Panel\Panel;
 
 /**
  * The connection classes wired to the fake transports.
@@ -67,6 +69,20 @@ final class ConnectionKit {
 	public readonly Authorization $authorization;
 
 	/**
+	 * Identity of the store in the panel.
+	 *
+	 * @var AccountStore
+	 */
+	public readonly AccountStore $accounts;
+
+	/**
+	 * Presence of the store in the panel.
+	 *
+	 * @var Panel
+	 */
+	public readonly Panel $panel;
+
+	/**
 	 * Wires the classes.
 	 *
 	 * @param string $api_key Value of STACKIN_API_KEY.
@@ -78,6 +94,8 @@ final class ConnectionKit {
 		$this->lock          = new DatabaseLock( 1 );
 		$this->api           = new Api( $this->store, $this->lock, $this->stackin->attach( ... ) );
 		$this->authorization = new Authorization( $this->store, $this->lock, new OAuthServer(), $this->api );
+		$this->accounts      = new AccountStore( new Cipher() );
+		$this->panel         = new Panel( $this->store, $this->api, $this->accounts, new DatabaseLock( 0, 'panel' ) );
 	}
 
 	/**

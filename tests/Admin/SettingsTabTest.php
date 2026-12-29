@@ -11,6 +11,7 @@ namespace Stackin\WooCommerce\Tests\Admin;
 
 use RuntimeException;
 use Stackin\WooCommerce\Admin\SettingsTab;
+use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use WP_UnitTestCase;
 use WPDieException;
@@ -45,6 +46,7 @@ final class SettingsTabTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		$_GET     = array();
+		$_POST    = array();
 		$_REQUEST = array();
 		parent::tear_down();
 	}
@@ -156,6 +158,41 @@ final class SettingsTabTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Connecting also registers the store in the panel, and the tab shows what failed there.
+	 */
+	public function test_registers_in_the_panel_after_connecting(): void {
+		$kit = new ConnectionKit( 'key-secret' );
+		$tab = $this->tab( $kit );
+		$kit->stackin
+			->will_answer( 200, ConnectionKit::companies() )
+			->will_answer( 409, array( 'detail' => array( 'code' => 'integration_owned_elsewhere' ) ) )
+			->will_answer( 200, ConnectionKit::readiness() );
+		$_REQUEST['stackin_nonce'] = wp_create_nonce( SettingsTab::CONNECT_KEY );
+
+		$this->redirect_of( array( $tab, 'handle_connect_key' ) );
+
+		$html = get_echo( array( $tab, 'render' ) );
+		$this->assertStringContainsString( 'connected to another Stackin company', $html );
+		$this->assertStringContainsString( 'stackin_sync', $html );
+		$this->assertStringNotContainsString( 'stackin_open_panel', $html );
+	}
+
+	/**
+	 * The panel opens with the one-time code.
+	 */
+	public function test_opens_the_panel(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		$kit->stackin->will_answer( 201, array( 'code' => 'one/time' ) );
+		$_REQUEST['stackin_nonce'] = wp_create_nonce( SettingsTab::OPEN_PANEL );
+
+		$this->assertSame(
+			'https://app.stackin.io/integrations/connect?code=one%2Ftime',
+			$this->redirect_of( array( $this->tab( $kit ), 'handle_open_panel' ) )
+		);
+	}
+
+	/**
 	 * A forged callback goes back to the tab, which says so once.
 	 */
 	public function test_reports_a_forged_callback(): void {
@@ -208,6 +245,58 @@ final class SettingsTabTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The setting of the checkout shows only in a connected store, where it can take effect.
+	 */
+	public function test_shows_the_checkout_setting_when_connected(): void {
+		$kit = new ConnectionKit();
+		$tab = $this->tab( $kit );
+
+		$this->assertStringNotContainsString( FieldRules::REQUIRE_OPTION, get_echo( array( $tab, 'render' ) ) );
+		$this->assertTrue( $GLOBALS['hide_save_button'] );
+		unset( $GLOBALS['hide_save_button'] );
+
+		$kit->connect();
+		$kit->stackin->will_answer( 200, ConnectionKit::readiness() );
+
+		$html = get_echo( array( $tab, 'render' ) );
+		$this->assertStringContainsString( FieldRules::REQUIRE_OPTION, $html );
+		$this->assertLessThan( strpos( $html, 'formaction' ), strpos( $html, 'name="save"' ), 'The Enter key has to save, not to press the first action of the connection.' );
+		$this->assertArrayNotHasKey( 'hide_save_button', $GLOBALS );
+	}
+
+	/**
+	 * The box is saved in a connected store and left alone in a disconnected one.
+	 */
+	public function test_saves_the_checkout_setting(): void {
+		$kit = new ConnectionKit();
+		$tab = $this->tab( $kit );
+
+		$_POST = array( 'save' => 'Save changes' );
+		$tab->save();
+		$this->assertFalse( get_option( FieldRules::REQUIRE_OPTION ) );
+
+		$kit->connect();
+		$tab->save();
+		$this->assertFalse( FieldRules::requires_tax_id() );
+
+		$_POST[ FieldRules::REQUIRE_OPTION ] = '1';
+		$tab->save();
+		$this->assertTrue( FieldRules::requires_tax_id() );
+	}
+
+	/**
+	 * A user who cannot manage the store cannot save the setting.
+	 */
+	public function test_refuses_to_save_without_the_capability(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$this->expectException( WPDieException::class );
+		$this->tab( $kit )->save();
+	}
+
+	/**
 	 * Handlers of admin-post.php.
 	 *
 	 * @return array<string, array{0: string, 1: string}>
@@ -218,6 +307,8 @@ final class SettingsTabTest extends WP_UnitTestCase {
 			'connect key' => array( 'handle_connect_key', SettingsTab::CONNECT_KEY ),
 			'disconnect'  => array( 'handle_disconnect', SettingsTab::DISCONNECT ),
 			'same store'  => array( 'handle_same_store', SettingsTab::SAME_STORE ),
+			'sync'        => array( 'handle_sync', SettingsTab::SYNC ),
+			'open panel'  => array( 'handle_open_panel', SettingsTab::OPEN_PANEL ),
 			'callback'    => array( 'handle_callback', '' ),
 		);
 	}
@@ -228,7 +319,7 @@ final class SettingsTabTest extends WP_UnitTestCase {
 	 * @param ConnectionKit $kit Connection classes.
 	 */
 	private function tab( ConnectionKit $kit ): SettingsTab {
-		return new SettingsTab( $kit->store, $kit->authorization, $kit->api );
+		return new SettingsTab( $kit->store, $kit->authorization, $kit->api, $kit->panel, $kit->accounts );
 	}
 
 	/**
