@@ -6,6 +6,7 @@ One section per release, in the format of [Keep a Changelog](https://keepachange
 
 ### Added
 
+- CPF or CNPJ, state registration, number and neighborhood in the classic and in the block checkout of a connected store, checked on the server, with a setting that makes the CPF or CNPJ optional. The fields of Brazilian Market on WooCommerce are read, not duplicated.
 - Signed webhook route, `POST /wp-json/stackin/v1/webhook`. Disconnecting the store in the Stackin panel now ends the connection here.
 - The connected store appears in the integrations of the company at Stackin, with a webhook address of its own. Deactivating or deleting the plugin removes both.
 - Settings tab that connects the store to one Stackin company through OAuth2 with PKCE, or through `STACKIN_API_KEY` in `wp-config.php`, and shows the environment and whether the company can issue an NF-e.

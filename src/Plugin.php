@@ -11,6 +11,9 @@ namespace Stackin\WooCommerce;
 
 use Automattic\WooCommerce\Utilities\FeaturesUtil;
 use Stackin\WooCommerce\Admin\SettingsTab;
+use Stackin\WooCommerce\Checkout\BlockCheckout;
+use Stackin\WooCommerce\Checkout\ClassicCheckout;
+use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Api;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\Cipher;
@@ -130,6 +133,8 @@ final class Plugin {
 		( new KeepAlive( $store, $panel ) )->register();
 		( new WebhookRoute( $store, $accounts, new DatabaseLock( 5, 'webhook' ) ) )->register();
 		( new WebhookJob( $store, $authorization, $panel ) )->register();
+		( new BlockCheckout( new FieldRules( $store ) ) )->register();
+		( new ClassicCheckout( new FieldRules( $store ) ) )->register();
 	}
 
 	/**

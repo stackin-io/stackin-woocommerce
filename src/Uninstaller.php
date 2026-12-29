@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce;
 
+use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
@@ -51,5 +52,6 @@ final class Uninstaller {
 		delete_option( ConnectionStore::OPTION );
 		delete_option( Authorization::CLIENT_OPTION );
 		delete_option( AccountStore::OPTION );
+		delete_option( FieldRules::REQUIRE_OPTION );
 	}
 }

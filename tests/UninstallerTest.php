@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce\Tests;
 
+use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
@@ -32,6 +33,7 @@ final class UninstallerTest extends WP_UnitTestCase {
 		$kit->accounts->keep_webhook( 'hook-1', 'secret' );
 		$kit->stackin->will_answer( 204, array() )->will_answer( 200, array() );
 		update_option( Authorization::CLIENT_OPTION, array( 'client_id' => 'stackin-client' ), false );
+		update_option( FieldRules::REQUIRE_OPTION, 'no' );
 
 		( new Uninstaller( new OAuthServer(), $kit->store, $kit->panel ) )->run();
 
@@ -39,6 +41,7 @@ final class UninstallerTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( ConnectionStore::OPTION ) );
 		$this->assertFalse( get_option( Authorization::CLIENT_OPTION ) );
 		$this->assertFalse( get_option( AccountStore::OPTION ) );
+		$this->assertFalse( get_option( FieldRules::REQUIRE_OPTION ) );
 		$this->assertSame( 0, $kit->stackin->pending() );
 	}
 

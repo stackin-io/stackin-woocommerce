@@ -11,6 +11,7 @@ namespace Stackin\WooCommerce\Tests\Admin;
 
 use RuntimeException;
 use Stackin\WooCommerce\Admin\SettingsTab;
+use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use WP_UnitTestCase;
 use WPDieException;
@@ -45,6 +46,7 @@ final class SettingsTabTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		$_GET     = array();
+		$_POST    = array();
 		$_REQUEST = array();
 		parent::tear_down();
 	}
@@ -240,6 +242,56 @@ final class SettingsTabTest extends WP_UnitTestCase {
 
 		$this->expectException( WPDieException::class );
 		$this->tab( new ConnectionKit() )->$handler();
+	}
+
+	/**
+	 * The setting of the checkout shows only in a connected store, where it can take effect.
+	 */
+	public function test_shows_the_checkout_setting_when_connected(): void {
+		$kit = new ConnectionKit();
+		$tab = $this->tab( $kit );
+
+		$this->assertStringNotContainsString( FieldRules::REQUIRE_OPTION, get_echo( array( $tab, 'render' ) ) );
+		$this->assertTrue( $GLOBALS['hide_save_button'] );
+		unset( $GLOBALS['hide_save_button'] );
+
+		$kit->connect();
+		$kit->stackin->will_answer( 200, ConnectionKit::readiness() );
+
+		$this->assertStringContainsString( FieldRules::REQUIRE_OPTION, get_echo( array( $tab, 'render' ) ) );
+		$this->assertArrayNotHasKey( 'hide_save_button', $GLOBALS );
+	}
+
+	/**
+	 * The box is saved in a connected store and left alone in a disconnected one.
+	 */
+	public function test_saves_the_checkout_setting(): void {
+		$kit = new ConnectionKit();
+		$tab = $this->tab( $kit );
+
+		$_POST = array( 'save' => 'Save changes' );
+		$tab->save();
+		$this->assertFalse( get_option( FieldRules::REQUIRE_OPTION ) );
+
+		$kit->connect();
+		$tab->save();
+		$this->assertFalse( FieldRules::requires_tax_id() );
+
+		$_POST[ FieldRules::REQUIRE_OPTION ] = '1';
+		$tab->save();
+		$this->assertTrue( FieldRules::requires_tax_id() );
+	}
+
+	/**
+	 * A user who cannot manage the store cannot save the setting.
+	 */
+	public function test_refuses_to_save_without_the_capability(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$this->expectException( WPDieException::class );
+		$this->tab( $kit )->save();
 	}
 
 	/**

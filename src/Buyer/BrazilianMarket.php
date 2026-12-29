@@ -32,6 +32,13 @@ final class BrazilianMarket implements BuyerFiscalData {
 	);
 
 	/**
+	 * Whether that plugin is active.
+	 */
+	public static function is_active(): bool {
+		return class_exists( 'Extra_Checkout_Fields_For_Brazil', false );
+	}
+
+	/**
 	 * Fiscal data of the buyer of an order, or null when the order has no field of that plugin.
 	 *
 	 * @param WC_Order $order Order.
@@ -68,20 +75,11 @@ final class BrazilianMarket implements BuyerFiscalData {
 			$registration,
 			$is_company ? trim( $order->get_billing_company() ) : '',
 			$fields['_billing_number'],
-			self::neighborhood( $fields['_billing_neighborhood'] ),
+			BuyerData::neighborhood( $fields['_billing_neighborhood'] ),
 			$fields['_shipping_number'],
-			self::neighborhood( $fields['_shipping_neighborhood'] ),
+			BuyerData::neighborhood( $fields['_shipping_neighborhood'] ),
 			$invalid
 		);
-	}
-
-	/**
-	 * Neighborhood, or empty when it is a single character, which an NF-e refuses.
-	 *
-	 * @param string $typed What the buyer typed.
-	 */
-	private static function neighborhood( string $typed ): string {
-		return mb_strlen( $typed ) < 2 ? '' : $typed;
 	}
 
 	/**

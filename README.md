@@ -20,13 +20,14 @@ WordPress plugin that will issue the NF-e (nota fiscal eletronica) of paid WooCo
 
 > **Em portugues:** plugin WordPress que vai emitir a NF-e dos pedidos pagos do WooCommerce pela API da Stackin, sem lidar com certificado digital, XML ou SEFAZ.
 
-**Status: connection only.** Version 0.1.0 connects the store to a Stackin company and does not issue invoices.
+**Status: connection and checkout fields.** Version 0.1.0 connects the store to a Stackin company, asks the buyer for the fiscal data, and does not issue invoices.
 
 ## What works today
 
 - The plugin activates on a store that meets the requirements, and shows an administrator what is missing on one that does not.
 - It declares its compatibility with high-performance order storage and with the cart and checkout blocks.
 - **WooCommerce > Settings > Stackin** connects the store to one Stackin company and shows its environment and what it still needs to issue an NF-e. The store then appears in the integrations of the company at app.stackin.io. Nothing goes to Stackin before the merchant clicks Connect.
+- The checkout of a connected store asks for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. See [Checkout fields](#checkout-fields).
 - It carries the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and Guzzle under its own namespace, so another plugin can load a different Guzzle.
 
 ## Install
@@ -52,6 +53,16 @@ The merchant approves the connection on a Stackin page (OAuth2 with PKCE) and pi
 - The connection belongs to the address of the site. On a copy with another address the plugin sends nothing, and disconnecting it does not touch the original store.
 
 The admin address must use HTTPS; Stackin accepts plain HTTP only on `localhost`.
+
+## Checkout fields
+
+The fields appear in the classic and in the block checkout once the store is connected, and the server checks them only for a billing address in Brazil.
+
+- The CPF or CNPJ is required, unless **Require a CPF or CNPJ** is unticked in the settings tab. A CNPJ with letters is accepted.
+- The state registration (IE) is required from a buyer who ticks that they pay ICMS, and is optional for the others.
+- The answers are stored in the order and in the account of the customer, under the same names in both checkouts. They are not sent to Stackin.
+- With [Brazilian Market on WooCommerce](https://wordpress.org/plugins/woocommerce-extra-checkout-fields-for-brazil/) active, its own fields stay in the classic checkout and this plugin adds none there. When the checkout page of the store is the block checkout, where Brazilian Market has no fields, this plugin adds its own.
+- The texts are in English. The translation to Brazilian Portuguese is [#19](https://github.com/stackin-io/stackin-woocommerce/issues/19).
 
 ## Requirements
 
