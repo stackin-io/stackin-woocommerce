@@ -4,7 +4,7 @@ WordPress plugin that will issue the NF-e of paid WooCommerce orders through the
 
 **Status: foundation only.** Version 0.1.0 does not issue invoices, adds no screen and sends no data out of the site.
 
-The [plan](https://github.com/stackin-io/strategy/blob/master/integrations/woocommerce/PLAN_WOOCOMMERCE.md) says what comes next, and the [issues](https://github.com/stackin-io/stackin-woocommerce/issues) track it. When the plan and an issue differ, the plan wins.
+The [issues](https://github.com/stackin-io/stackin-woocommerce/issues) track what comes next.
 
 ## What works today
 
