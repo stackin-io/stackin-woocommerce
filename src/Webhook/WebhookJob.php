@@ -11,6 +11,7 @@ namespace Stackin\WooCommerce\Webhook;
 
 use RuntimeException;
 use Stackin\WooCommerce\Connection\Authorization;
+use Stackin\WooCommerce\Connection\ConnectionError;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\KeepAlive;
 use Stackin\WooCommerce\Panel\Panel;
@@ -44,19 +45,20 @@ final class WebhookJob {
 	 * Adds the hook.
 	 */
 	public function register(): void {
-		add_action( self::HOOK, array( $this, 'run' ), 10, 3 );
+		add_action( self::HOOK, array( $this, 'run' ), 10, 4 );
 	}
 
 	/**
 	 * Queues a delivery, unless it was queued before.
 	 *
-	 * @param string $event       Event of the delivery.
-	 * @param string $delivery_id Id of the delivery.
+	 * @param string $event         Event of the delivery.
+	 * @param string $delivery_id   Id of the delivery.
+	 * @param string $connection_id Id of the connection that received it.
 	 * @return bool Whether the delivery is new.
 	 * @throws RuntimeException When Action Scheduler does not store the job.
 	 */
-	public static function enqueue( string $event, string $delivery_id ): bool {
-		$arguments = array( $event, $delivery_id );
+	public static function enqueue( string $event, string $delivery_id, string $connection_id ): bool {
+		$arguments = array( $event, $delivery_id, $connection_id );
 		$known     = as_get_scheduled_actions(
 			array(
 				'hook'     => self::HOOK,
@@ -88,44 +90,55 @@ final class WebhookJob {
 	}
 
 	/**
-	 * Handles one delivery.
+	 * Handles one delivery, unless the store connected again after it.
 	 *
-	 * @param string $event       Event of the delivery.
-	 * @param string $delivery_id Id of the delivery.
-	 * @param int    $attempt     Which attempt this is.
+	 * @param string $event         Event of the delivery.
+	 * @param string $delivery_id   Id of the delivery.
+	 * @param string $connection_id Id of the connection that received it.
+	 * @param int    $attempt       Which attempt this is.
 	 */
-	public function run( string $event, string $delivery_id, int $attempt = 1 ): void {
-		if ( 'integration.disconnect' === $event && null !== $this->store->get() ) {
-			$this->disconnect( $event, $delivery_id, $attempt );
+	public function run( string $event, string $delivery_id, string $connection_id, int $attempt = 1 ): void {
+		if ( 'integration.disconnect' !== $event || $this->store->get()?->id !== $connection_id ) {
+			return;
+		}
+
+		$failures = $this->disconnect( $attempt >= self::ATTEMPTS );
+
+		if ( array() === $failures ) {
+			wc_get_logger()->info( 'The store was disconnected from the Stackin panel.', array( 'source' => 'stackin' ) );
+
+			return;
+		}
+
+		wc_get_logger()->warning( "Stackin did not confirm the disconnection asked for in the panel, attempt {$attempt}: " . implode( ', ', $failures ), array( 'source' => 'stackin' ) );
+
+		if ( $attempt < self::ATTEMPTS ) {
+			as_schedule_single_action( time() + self::DELAY, self::HOOK, array( $event, $delivery_id, $connection_id, $attempt + 1 ), KeepAlive::GROUP );
 		}
 	}
 
 	/**
 	 * Takes the store out of the panel and ends the connection, as the button of the settings tab does.
-	 * While Stackin does not confirm the removal it tries again, because only a connected store can ask for it.
+	 * Only a connected store can ask for the removal, so the connection stays until Stackin confirms it.
 	 *
-	 * @param string $event       Event of the delivery.
-	 * @param string $delivery_id Id of the delivery.
-	 * @param int    $attempt     Which attempt this is.
+	 * @param bool $is_last Whether the connection ends even without that confirmation.
+	 * @return list<string> What failed.
 	 */
-	private function disconnect( string $event, string $delivery_id, int $attempt ): void {
+	private function disconnect( bool $is_last ): array {
 		$failures = $this->panel->leave();
 
-		if ( array() !== $failures && $attempt < self::ATTEMPTS ) {
-			as_schedule_single_action( time() + self::DELAY, self::HOOK, array( $event, $delivery_id, $attempt + 1 ), KeepAlive::GROUP );
-
-			return;
+		if ( array() !== $failures && ! $is_last ) {
+			return $failures;
 		}
 
-		if ( ! $this->authorization->disconnect() ) {
-			$failures[] = 'not_revoked';
+		try {
+			if ( ! $this->authorization->disconnect() ) {
+				$failures[] = 'not_revoked';
+			}
+		} catch ( ConnectionError $error ) {
+			$failures[] = $error->reason;
 		}
 
-		$logger = wc_get_logger();
-		$logger->info( 'The store was disconnected from the Stackin panel.', array( 'source' => 'stackin' ) );
-
-		if ( array() !== $failures ) {
-			$logger->warning( 'Stackin did not confirm the whole disconnection: ' . implode( ', ', $failures ), array( 'source' => 'stackin' ) );
-		}
+		return $failures;
 	}
 }

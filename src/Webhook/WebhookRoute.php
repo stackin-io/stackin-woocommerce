@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Stackin\WooCommerce\Webhook;
 
 use RuntimeException;
+use Stackin\WooCommerce\Connection\Connection;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Panel\AccountStore;
@@ -81,14 +82,15 @@ final class WebhookRoute {
 			return new WP_Error( 'stackin_invalid_delivery', __( 'The delivery has no valid id.', 'stackin-nfe-for-woocommerce' ), array( 'status' => 400 ) );
 		}
 
-		$envelope = json_decode( $body, true );
+		$envelope   = json_decode( $body, true );
+		$connection = $this->store->get();
 
-		if ( ! is_array( $envelope ) || ! $this->is_for_this_store( $envelope ) ) {
+		if ( ! is_array( $envelope ) || null === $connection || ! $this->is_for_this_store( $envelope, $connection ) ) {
 			return new WP_REST_Response( array( 'status' => 'ignored' ) );
 		}
 
 		try {
-			$is_new = $this->lock->hold( static fn (): bool => WebhookJob::enqueue( $envelope['event'], $delivery_id ) );
+			$is_new = $this->lock->hold( static fn (): bool => WebhookJob::enqueue( $envelope['event'], $delivery_id, $connection->id ) );
 		} catch ( RuntimeException ) {
 			return new WP_Error( 'stackin_not_queued', __( 'The delivery was not queued. Send it again.', 'stackin-nfe-for-woocommerce' ), array( 'status' => 503 ) );
 		}
@@ -99,14 +101,13 @@ final class WebhookRoute {
 	/**
 	 * Whether the plugin handles the event and it is about this store, its company and its environment.
 	 *
-	 * @param array<array-key, mixed> $envelope Signed body.
+	 * @param array<array-key, mixed> $envelope   Signed body.
+	 * @param Connection              $connection Connection in force.
 	 */
-	private function is_for_this_store( array $envelope ): bool {
-		$connection = $this->store->get();
-		$data       = is_array( $envelope['data'] ?? null ) ? $envelope['data'] : array();
+	private function is_for_this_store( array $envelope, Connection $connection ): bool {
+		$data = is_array( $envelope['data'] ?? null ) ? $envelope['data'] : array();
 
-		return null !== $connection
-			&& in_array( $envelope['event'] ?? null, Panel::EVENTS, true )
+		return in_array( $envelope['event'] ?? null, Panel::EVENTS, true )
 			&& ( $envelope['company_id'] ?? null ) === $connection->company_id
 			&& ( $envelope['environment'] ?? null ) === $connection->environment
 			&& self::PROVIDER === ( $data['provider'] ?? null )

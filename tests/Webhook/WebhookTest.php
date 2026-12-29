@@ -11,6 +11,7 @@ namespace Stackin\WooCommerce\Tests\Webhook;
 
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Connection\KeepAlive;
+use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\SignedWebhook;
 use Stackin\WooCommerce\Webhook\WebhookJob;
@@ -74,7 +75,7 @@ final class WebhookTest extends WP_UnitTestCase {
 
 		$jobs = $this->jobs();
 		$this->assertCount( 2, $jobs );
-		$this->assertContains( array( 'integration.disconnect', $delivery->delivery_id ), $jobs );
+		$this->assertContains( array( 'integration.disconnect', $delivery->delivery_id, $this->kit->store->get()?->id ), $jobs );
 		$this->assertSame( array(), $this->kit->stackin->requests() );
 	}
 
@@ -172,14 +173,17 @@ final class WebhookTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A copy of the store does not take the deliveries of the original.
+	 * A copy of the store does not take the deliveries of the original, and a request changes nothing in a store that moved.
 	 */
 	public function test_refuses_on_a_copy(): void {
 		$delivery = $this->delivery();
 		ConnectionKit::move_site( 'https://copia.example' );
 
+		$account = get_option( AccountStore::OPTION );
+
 		$this->assertSame( 401, $this->send( $delivery )->get_status() );
 		$this->assertSame( array(), $this->jobs() );
+		$this->assertSame( $account, get_option( AccountStore::OPTION ) );
 	}
 
 	/**
@@ -197,15 +201,16 @@ final class WebhookTest extends WP_UnitTestCase {
 	 * The disconnection asked for in the panel removes the store there and ends the connection.
 	 */
 	public function test_disconnects(): void {
+		$connection_id = (string) $this->kit->store->get()?->id;
 		$this->kit->stackin->will_answer( 204, array() )->will_answer( 200, array() );
 
-		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1' );
+		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1', $connection_id );
 
 		$this->assertSame( 'DELETE', $this->kit->stackin->requests()[0]->getMethod() );
 		$this->assertSame( array( array( 'token' => 'refresh-1' ) ), $this->kit->oauth->sent( '/oauth/revoke' ) );
 		$this->assertNull( $this->kit->store->get() );
 
-		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1' );
+		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1', $connection_id );
 		$this->assertCount( 2, $this->kit->stackin->requests() );
 	}
 
@@ -213,17 +218,57 @@ final class WebhookTest extends WP_UnitTestCase {
 	 * While Stackin does not confirm the removal the store stays connected; the last attempt disconnects it anyway.
 	 */
 	public function test_tries_the_disconnection_again(): void {
+		$connection_id = (string) $this->kit->store->get()?->id;
 		$this->kit->stackin->will_answer( 503, array() )->will_answer( 503, array() );
-		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1' );
+		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1', $connection_id );
 
 		$this->assertNotNull( $this->kit->store->get() );
-		$this->assertSame( array( array( 'integration.disconnect', 'delivery-1', 2 ) ), $this->jobs() );
+		$this->assertSame( array( array( 'integration.disconnect', 'delivery-1', $connection_id, 2 ) ), $this->jobs() );
 
 		$this->kit->stackin->will_answer( 503, array() )->will_answer( 503, array() );
-		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1', 3 );
+		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1', $connection_id, 3 );
 
 		$this->assertNull( $this->kit->store->get() );
 		$this->assertCount( 1, $this->jobs() );
+	}
+
+	/**
+	 * A job of an earlier connection does not end the one that came after it.
+	 */
+	public function test_leaves_a_newer_connection_alone(): void {
+		$earlier = (string) $this->kit->store->get()?->id;
+		$this->kit->connect();
+
+		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1', $earlier, 2 );
+
+		$this->assertNotNull( $this->kit->store->get() );
+		$this->assertSame( array(), $this->kit->stackin->requests() );
+	}
+
+	/**
+	 * When the store cannot remove its connection, the job tries again.
+	 */
+	public function test_tries_again_when_the_connection_is_busy(): void {
+		$connection_id = (string) $this->kit->store->get()?->id;
+		$this->kit->stackin->will_answer( 204, array() )->will_answer( 200, array() );
+		$other = new wpdb( ...array_map( 'constant', array( 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'DB_HOST' ) ) );
+		$other->get_var( $other->prepare( 'SELECT GET_LOCK(%s, 0)', $this->kit->lock->name() ) );
+
+		do_action( WebhookJob::HOOK, 'integration.disconnect', 'delivery-1', $connection_id );
+		$other->close();
+
+		$this->assertNotNull( $this->kit->store->get() );
+		$this->assertSame( array( array( 'integration.disconnect', 'delivery-1', $connection_id, 2 ) ), $this->jobs() );
+	}
+
+	/**
+	 * Renewed tokens belong to the same connection.
+	 */
+	public function test_keeps_the_id_of_the_connection(): void {
+		$connection = $this->kit->store->get();
+
+		$this->assertNotSame( '', $connection?->id );
+		$this->assertSame( $connection?->id, $connection?->with_tokens( 'a', 'r', 1 )->for_current_site()->id );
 	}
 
 	/**
@@ -262,12 +307,17 @@ final class WebhookTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Arguments of every job.
+	 * Arguments of the pending jobs.
 	 *
 	 * @return list<array<array-key, mixed>>
 	 */
 	private function jobs(): array {
-		$jobs = as_get_scheduled_actions( array( 'hook' => WebhookJob::HOOK ) );
+		$jobs = as_get_scheduled_actions(
+			array(
+				'hook'   => WebhookJob::HOOK,
+				'status' => \ActionScheduler_Store::STATUS_PENDING,
+			)
+		);
 
 		return array_values( array_map( static fn ( $job ): array => $job->get_args(), $jobs ) );
 	}
