@@ -17,6 +17,10 @@ Rules an AI agent (or a new contributor) follows in this repository.
 - User-facing strings are in English and go through the text domain `stackin-nfe-for-woocommerce`.
 - Never commit a secret. Tokens, keys and buyer data stay out of logs, order notes, exceptions and fixtures.
 
+## WordPress
+
+- [docs/WORDPRESS_STANDARDS.md](docs/WORDPRESS_STANDARDS.md) lists the rules of the Plugin Handbook and of the plugin directory. Read the section of what you change, and update its row when the change alters how the plugin meets it.
+
 ## Flow
 
 - Branches are `<kind>/<issue>[-slug]` from `develop`; commits follow Conventional Commits; one pull request per issue.
