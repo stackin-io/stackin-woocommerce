@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "31fa2206a950dd603bd0756585840ee8",
+    "content-hash": "5d74efeaa253a520b067f3f49579719e",
     "packages": [
         {
             "name": "guzzlehttp/guzzle",
@@ -550,16 +550,16 @@
         },
         {
             "name": "stackin-io/stackin-php-sdk",
-            "version": "v0.34.0",
+            "version": "v0.35.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/stackin-io/stackin-php-sdk.git",
-                "reference": "4fd0ba6f9db71cabe498310b0655b2d42e0bd000"
+                "reference": "f4d9815af2bfe9233cedb23875c382754e02c61c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/stackin-io/stackin-php-sdk/zipball/4fd0ba6f9db71cabe498310b0655b2d42e0bd000",
-                "reference": "4fd0ba6f9db71cabe498310b0655b2d42e0bd000",
+                "url": "https://api.github.com/repos/stackin-io/stackin-php-sdk/zipball/f4d9815af2bfe9233cedb23875c382754e02c61c",
+                "reference": "f4d9815af2bfe9233cedb23875c382754e02c61c",
                 "shasum": ""
             },
             "require": {
@@ -608,8 +608,8 @@
                 "issues": "https://github.com/stackin-io/stackin-php-sdk/issues",
                 "source": "https://github.com/stackin-io/stackin-php-sdk"
             },
-            "time": "2026-12-25T19:30:34+00:00",
-            "published-time": "2026-12-25T19:32:35+00:00"
+            "time": "2026-12-29T18:42:19+00:00",
+            "published-time": "2026-12-29T18:44:12+00:00"
         },
         {
             "name": "symfony/deprecation-contracts",
