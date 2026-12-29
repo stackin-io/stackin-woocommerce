@@ -12,6 +12,21 @@ composer build
 
 `composer prefix` writes `vendor-prefixed/`, the copy of the Stackin SDK and its dependencies that the plugin loads. Run it after every dependency change; without it the plugin only shows a notice. `composer build` does the same and writes the installable package to `build/`.
 
+## Checks
+
+| Command | What it runs | Needs |
+|---|---|---|
+| `composer lint` | PHP syntax of every file | |
+| `composer phpcs` | WordPress-Extra, WordPress-Docs and PHP 8.1 compatibility | |
+| `composer phpcbf` | fixes what PHPCS can fix | |
+| `composer phpstan` | static analysis, level 8, with WordPress and WooCommerce stubs | `composer prefix` |
+| `composer check` | lint, phpcs and phpstan | `composer prefix` |
+| `composer plugin-check` | builds the package and runs the wordpress.org Plugin Check on it | Docker |
+
+Each one exits with an error when it finds one. Plugin Check skips `vendor-prefixed/`, its default for bundled libraries.
+
+Jenkins runs `composer check` on every pull request. It does not run what needs Docker: run `composer test`, `composer test:minimum` and `composer plugin-check` before opening a pull request, and list the results in it.
+
 ## Tests
 
 ```bash
