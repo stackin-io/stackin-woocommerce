@@ -83,14 +83,8 @@ final class OrderReport {
 			'ids'
 		);
 
-		if ( array() !== $waiting ) {
-			return;
-		}
-
-		try {
-			as_enqueue_async_action( self::HOOK, array( $order_id ), KeepAlive::GROUP );
-		} catch ( RuntimeException ) {
-			$this->warn( "The report of order {$order_id} to the Stackin panel was not queued." );
+		if ( array() === $waiting ) {
+			$this->schedule( time(), $order_id );
 		}
 	}
 
@@ -162,7 +156,26 @@ final class OrderReport {
 		$this->warn( "The Stackin panel did not take order {$order_id}, attempt {$attempt}: {$failure}" );
 
 		if ( $is_brief && $attempt < self::ATTEMPTS ) {
-			as_schedule_single_action( time() + self::DELAY * 2 ** ( $attempt - 1 ), self::HOOK, array( $order_id, $attempt + 1 ), KeepAlive::GROUP );
+			$this->schedule( time() + self::DELAY * 2 ** ( $attempt - 1 ), $order_id, $attempt + 1 );
+		}
+	}
+
+	/**
+	 * Stores a job, and logs when Action Scheduler does not.
+	 *
+	 * @param int $time         When it runs.
+	 * @param int $order_id     Id of the order.
+	 * @param int ...$attempt   Which attempt it is, left out of the first one.
+	 */
+	private function schedule( int $time, int $order_id, int ...$attempt ): void {
+		try {
+			$job = as_schedule_single_action( $time, self::HOOK, array( $order_id, ...array_values( $attempt ) ), KeepAlive::GROUP );
+		} catch ( RuntimeException ) {
+			$job = 0;
+		}
+
+		if ( 0 === $job ) {
+			$this->warn( "The report of order {$order_id} to the Stackin panel was not queued." );
 		}
 	}
 

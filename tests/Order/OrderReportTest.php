@@ -304,6 +304,55 @@ final class OrderReportTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A connection that fails is tried again.
+	 */
+	public function test_tries_again_without_an_answer(): void {
+		$order = $this->order();
+		$this->finish_jobs();
+		$this->kit->stackin->will_not_answer();
+
+		$this->report->run( $order->get_id() );
+
+		$this->assertSame( array( array( $order->get_id(), 2 ) ), $this->waiting() );
+	}
+
+	/**
+	 * A connection that Stackin ended is not tried again.
+	 */
+	public function test_stops_when_the_connection_is_lost(): void {
+		$this->kit->connect( -10 );
+		$order = $this->order();
+		$this->finish_jobs();
+		$this->kit->stackin->will_answer( 400, array( 'error' => 'invalid_grant' ) );
+
+		$this->report->run( $order->get_id() );
+
+		$this->assertNull( $this->kit->store->get() );
+		$this->assertSame( array(), $this->waiting() );
+	}
+
+	/**
+	 * An order is saved even when its report cannot be queued, and the log tells it.
+	 */
+	public function test_does_not_break_an_order_that_is_not_queued(): void {
+		$logged = array();
+		add_filter( 'pre_as_schedule_single_action', static fn (): int => 0 );
+		add_filter(
+			'woocommerce_logger_log_message',
+			static function ( $message ) use ( &$logged ) {
+				$logged[] = $message;
+
+				return $message;
+			}
+		);
+
+		$order = $this->order();
+
+		$this->assertGreaterThan( 0, $order->get_id() );
+		$this->assertContains( "The report of order {$order->get_id()} to the Stackin panel was not queued.", $logged );
+	}
+
+	/**
 	 * A refusal and the last attempt end the report.
 	 */
 	public function test_gives_up(): void {
