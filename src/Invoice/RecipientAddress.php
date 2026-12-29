@@ -24,10 +24,11 @@ final class RecipientAddress {
 	private const REQUIRED  = array(
 		'street'       => 2,
 		'neighborhood' => 2,
-		'city'         => 1,
+		'city'         => 2,
 		'state'        => 2,
 		'zip_code'     => 8,
 	);
+	private const LONGEST   = 60;
 	private const STATES    = array( 'AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO' );
 
 	/**
@@ -36,7 +37,7 @@ final class RecipientAddress {
 	 * @param Sale   $sale   Order.
 	 * @param string $source Which address the store prefers, as a class constant.
 	 * @return array<string, string>
-	 * @throws HeldOrder When a required field is missing or the buyer is abroad.
+	 * @throws HeldOrder When a required field is missing, a field is too long, or the buyer is abroad.
 	 */
 	public static function of( Sale $sale, string $source ): array {
 		$is_shipping = self::SHIPPING === $source;
@@ -73,10 +74,18 @@ final class RecipientAddress {
 			throw $held;
 		}
 
+		$too_long = array_keys( array_filter( $address, static fn ( string $value ): bool => mb_strlen( $value ) > self::LONGEST ) );
+
+		if ( array() !== $too_long ) {
+			$held = new HeldOrder( HeldOrder::PENDING_ADDRESS, HeldOrder::ADDRESS_TOO_LONG, $too_long );
+
+			throw $held;
+		}
+
 		$address['number'] = '' === $address['number'] ? self::NO_NUMBER : $address['number'];
 		$complement        = trim( $chosen->complement );
 
-		if ( '' !== $complement && Text::is_supported( $complement ) ) {
+		if ( '' !== $complement && mb_strlen( $complement ) <= self::LONGEST && Text::is_supported( $complement ) ) {
 			$address['complement'] = $complement;
 		}
 

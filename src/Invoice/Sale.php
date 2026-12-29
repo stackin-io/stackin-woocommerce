@@ -35,6 +35,7 @@ final class Sale {
 	 * @param int            $tax              Taxes the store added to the prices.
 	 * @param bool           $has_fees         Whether the order has a fee line.
 	 * @param int            $total            What the buyer pays.
+	 * @param int            $refunded         What was already refunded.
 	 * @param string         $payment_method   Id of the payment method.
 	 * @param string         $payment_title    Name of the payment method in the order.
 	 */
@@ -53,6 +54,7 @@ final class Sale {
 		public readonly int $tax,
 		public readonly bool $has_fees,
 		public readonly int $total,
+		public readonly int $refunded,
 		public readonly string $payment_method,
 		public readonly string $payment_title
 	) {}

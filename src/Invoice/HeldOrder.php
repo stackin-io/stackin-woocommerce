@@ -27,6 +27,7 @@ final class HeldOrder extends Exception {
 	public const TAX_ID_INVALID             = 'tax_id_invalid';
 	public const STATE_REGISTRATION_INVALID = 'state_registration_invalid';
 	public const ADDRESS_INCOMPLETE         = 'address_incomplete';
+	public const ADDRESS_TOO_LONG           = 'address_too_long';
 	public const PRODUCT_DELETED            = 'product_deleted';
 	public const PRODUCT_NOT_LISTED         = 'product_not_listed';
 	public const PRODUCT_INACTIVE           = 'product_inactive';
@@ -38,6 +39,7 @@ final class HeldOrder extends Exception {
 	public const FOREIGN_BUYER              = 'foreign_buyer';
 	public const HAS_FEES                   = 'has_fees';
 	public const HAS_TAXES                  = 'has_taxes';
+	public const HAS_REFUNDS                = 'has_refunds';
 	public const LINE_WITHOUT_PRICE         = 'line_without_price';
 	public const NOTHING_TO_PAY             = 'nothing_to_pay';
 	public const TOTAL_MISMATCH             = 'total_mismatch';

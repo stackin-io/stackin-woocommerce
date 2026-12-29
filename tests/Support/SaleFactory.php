@@ -70,6 +70,7 @@ final class SaleFactory {
 					'tax'              => 0,
 					'has_fees'         => false,
 					'total'            => 16000,
+					'refunded'         => 0,
 					'payment_method'   => 'bacs',
 					'payment_title'    => 'Transferência bancária',
 				),

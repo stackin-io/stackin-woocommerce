@@ -173,6 +173,21 @@ final class OrderReaderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A partial refund is seen.
+	 */
+	public function test_sees_a_refund(): void {
+		$order = OrderFactory::paid_order( array( array( OrderFactory::product(), 2 ) ) );
+		wc_create_refund(
+			array(
+				'order_id' => $order->get_id(),
+				'amount'   => '50.00',
+			)
+		);
+
+		$this->assertSame( 5000, self::read( new WC_Order( $order->get_id() ) )->refunded );
+	}
+
+	/**
 	 * The amounts of the request add up to what the buyer paid.
 	 *
 	 * @dataProvider sales

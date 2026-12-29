@@ -17,6 +17,7 @@ defined( 'ABSPATH' ) || exit;
 final class Contact {
 
 	private const EMAIL        = '/^[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/D';
+	private const NAME_LIMITS  = array( 2, 60 );
 	private const SPECIAL_TLDS = array( 'arpa', 'invalid', 'local', 'localhost', 'onion', 'test' );
 
 	/**
@@ -51,7 +52,7 @@ final class Contact {
 	}
 
 	/**
-	 * Name of the buyer: the company of a CNPJ, else the billing name, its company, or the shipping name.
+	 * Name of the buyer: the company of a CNPJ, else the billing name, its company, or the shipping name, cut where the NF-e ends it.
 	 *
 	 * @param Sale $sale Order.
 	 */
@@ -65,8 +66,10 @@ final class Contact {
 		);
 
 		foreach ( $names as $name ) {
-			if ( '' !== trim( $name ) ) {
-				return trim( $name );
+			$name = Text::line( $name, self::NAME_LIMITS[1] );
+
+			if ( mb_strlen( $name ) >= self::NAME_LIMITS[0] ) {
+				return $name;
 			}
 		}
 

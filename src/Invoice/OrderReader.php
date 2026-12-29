@@ -87,6 +87,7 @@ final class OrderReader {
 			Money::cents( $order->get_total_tax() ),
 			array() !== $order->get_fees(),
 			Money::cents( $order->get_total() ),
+			Money::cents( $order->get_total_refunded() ),
 			$order->get_payment_method(),
 			self::plain( $order->get_payment_method_title() )
 		);

@@ -49,11 +49,19 @@ final class OrderMapper {
 	 *
 	 * @param Sale                    $sale  Order.
 	 * @param array<int, CatalogItem> $items Catalog item of each product, by product id.
+	 * @param bool                    $takes_refunds Whether the merchant asked for the NF-e of the whole sale after a refund.
 	 * @return array<string, mixed>
 	 * @throws HeldOrder When the order cannot become an NF-e yet.
 	 */
-	public function body( Sale $sale, array $items ): array {
+	public function body( Sale $sale, array $items, bool $takes_refunds = false ): array {
 		self::check_sale( $sale );
+
+		if ( $sale->refunded > 0 && ! $takes_refunds ) {
+			$held = new HeldOrder( HeldOrder::AWAITING_MANUAL, HeldOrder::HAS_REFUNDS );
+
+			throw $held;
+		}
+
 		self::check_buyer( $sale->buyer );
 
 		$name    = Contact::name( $sale );

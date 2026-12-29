@@ -167,6 +167,8 @@ final class OrderMapperTest extends WP_UnitTestCase {
 			'company of a CNPJ'   => array( array( 'buyer' => new BuyerData( '11222333000181', '', 'Loja LTDA' ) ), 'Loja LTDA' ),
 			'CNPJ with no name'   => array( array( 'buyer' => new BuyerData( '11222333000181' ) ), 'Maria Souza' ),
 			'company of the bill' => array( array( 'billing' => new Party( ...array( 'company' => 'Ateliê' ) + $nameless ) ), 'Ateliê' ),
+			'long company'        => array( array( 'buyer' => new BuyerData( '11222333000181', '', str_repeat( 'a', 64 ) ) ), str_repeat( 'a', 60 ) ),
+			'one letter'          => array( array( 'billing' => new Party( ...array( 'last_name' => 'A' ) + $nameless ) ), 'João Souza' ),
 			'recipient'           => array( array( 'billing' => new Party( ...$nameless ) ), 'João Souza' ),
 		);
 	}
@@ -421,6 +423,7 @@ final class OrderMapperTest extends WP_UnitTestCase {
 			'no line'         => array( array( 'lines' => array() ), HeldOrder::NO_PRODUCTS ),
 			'fee'             => array( array( 'has_fees' => true ), HeldOrder::HAS_FEES ),
 			'tax'             => array( array( 'tax' => 150 ), HeldOrder::HAS_TAXES ),
+			'refund'          => array( array( 'refunded' => 5000 ), HeldOrder::HAS_REFUNDS ),
 			'gift'            => array( array( 'lines' => $gift ), HeldOrder::LINE_WITHOUT_PRICE, array( 'Brinde' ) ),
 			'nothing to pay'  => array( array( 'total' => 0 ), HeldOrder::NOTHING_TO_PAY ),
 			'total'           => array( array( 'total' => 15999 ), HeldOrder::TOTAL_MISMATCH ),
@@ -437,6 +440,26 @@ final class OrderMapperTest extends WP_UnitTestCase {
 			'name of product' => array( array( 'lines' => $emoji ), HeldOrder::UNSUPPORTED_CHARACTERS, array( 'Camiseta 🎉' ) ),
 			'name of buyer'   => array( self::parties( array( 'first_name' => '玛丽' ), array() ), HeldOrder::UNSUPPORTED_CHARACTERS, array( 'name' ) ),
 		);
+	}
+
+	/**
+	 * The merchant may still ask for the NF-e of the whole sale after a refund.
+	 */
+	public function test_takes_a_refunded_sale_when_asked(): void {
+		$body = ( new OrderMapper() )->body( SaleFactory::sale( array( 'refunded' => 5000 ) ), SaleFactory::items(), true );
+
+		$this->assertSame( '160.00', $body['payments'][0]['amount'] );
+	}
+
+	/**
+	 * A field longer than the NF-e takes is not cut.
+	 */
+	public function test_waits_for_a_shorter_address(): void {
+		$held = self::held( self::parties( array( 'street' => str_repeat( 'a', 61 ) ), array() ) );
+
+		$this->assertSame( HeldOrder::PENDING_ADDRESS, $held->status );
+		$this->assertSame( HeldOrder::ADDRESS_TOO_LONG, $held->reason );
+		$this->assertSame( array( 'street' ), $held->details );
 	}
 
 	/**
