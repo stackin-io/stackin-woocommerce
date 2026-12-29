@@ -1,5 +1,5 @@
 === Stackin NF-e for WooCommerce ===
-Contributors: stackin
+Contributors: stackinio
 Tags: nfe, nota fiscal, invoice, brazil, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
@@ -8,7 +8,7 @@ Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Connects WooCommerce to a Stackin company. This version does not issue invoices yet.
+Connects a store in Brazil to Stackin and asks for CPF, CNPJ and address data at the checkout. It does not issue invoices yet.
 
 == Description ==
 
@@ -19,6 +19,47 @@ Once the store is connected, the checkout asks a buyer in Brazil for the CPF or 
 The orders created or changed while the store is connected appear in the Stackin panel with their number and status.
 
 It does not issue invoices.
+
+= What you need =
+
+* A company registered at [Stackin](https://app.stackin.io), with an account of your own. The plugin is free; Stackin is a paid service with its own plans.
+* An admin address with HTTPS. A site on localhost can connect too, but receives no notices from Stackin.
+
+== Installation ==
+
+1. Install and activate WooCommerce, then install and activate this plugin.
+2. Open WooCommerce > Settings > Stackin and click Connect with Stackin.
+3. On the page of Stackin, choose one company and the environment, and approve. Choose homologation to try it: it has no fiscal value.
+4. Back in the store, the tab shows the company, the environment and what the company still needs to issue an NF-e.
+5. Choose in the same tab whether a buyer in Brazil has to give a CPF or CNPJ.
+
+To connect with an API key instead of the button, define STACKIN_API_KEY in wp-config.php.
+
+== Frequently Asked Questions ==
+
+= Does it issue the NF-e of my orders? =
+
+No. This version connects the store and collects the data. It issues no invoice, so it uses no invoice or credit of your Stackin account.
+
+= Does it work with the block checkout? =
+
+Yes. The same fields appear in the block and in the classic checkout, and the server checks them in both.
+
+= I use Brazilian Market on WooCommerce. Do the fields appear twice? =
+
+No. While that plugin is active, its fields stay in the classic checkout and this plugin adds none there. The block checkout gets the fields of this plugin.
+
+= Where is the access to Stackin kept? =
+
+In the database of your store, encrypted with a key that comes from the security keys of wp-config.php. An API key defined in wp-config.php is not copied to the database.
+
+= How do I end the connection? =
+
+Click Disconnect in the settings tab, or delete the plugin. Both end the access at Stackin. Deleting the plugin also removes its settings. The fiscal data of past orders stays in the orders.
+
+= Can several stores of one multisite network use it? =
+
+A network with several stores is not supported yet.
 
 == External services ==
 
@@ -43,6 +84,11 @@ Service of Stackin: [terms of use](https://app.stackin.io/terms), [privacy polic
 The source code and the build tools are public: [stackin-io/stackin-woocommerce](https://github.com/stackin-io/stackin-woocommerce). Its CONTRIBUTING.md explains how to build this package and how to run the checks. Report a problem in its issues.
 
 The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and the libraries it needs, all under the MIT license, copied by [Strauss](https://github.com/BrianHenryIE/strauss) into the namespace of the plugin.
+
+== Upgrade Notice ==
+
+= 0.1.0 =
+First version. It connects the store and does not issue invoices.
 
 == Changelog ==
 
