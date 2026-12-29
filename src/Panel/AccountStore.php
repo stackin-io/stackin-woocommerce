@@ -90,10 +90,16 @@ final class AccountStore {
 	}
 
 	/**
-	 * Secret of the webhook endpoint, empty when there is none.
+	 * Secret of the webhook endpoint, empty when this site has none. It writes nothing, because anyone can call the route that reads it.
 	 */
 	public function webhook_secret(): string {
-		return (string) $this->cipher->decrypt( $this->get()['webhook_secret'] );
+		$account = $this->stored();
+
+		if ( null === $account || Connection::current_site() !== $account['site'] ) {
+			return '';
+		}
+
+		return (string) $this->cipher->decrypt( $account['webhook_secret'] );
 	}
 
 	/**

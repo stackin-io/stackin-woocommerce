@@ -46,6 +46,7 @@ The merchant approves the connection on a Stackin page (OAuth2 with PKCE) and pi
   ```
 
 - Connecting lists the store in the Stackin panel and registers its webhook address, `/wp-json/stackin/v1/webhook`, with a random secret. A public HTTPS site is needed for the webhook; without it the settings tab says so. A daily job repairs both.
+- The route accepts only a delivery signed by Stackin in the last five minutes, ignores a repeated one and what is about another store, and handles the rest in the background. Today it handles one event: the disconnection asked for in the Stackin panel.
 - Deactivating the plugin takes the store out of the panel and removes the webhook address. The connection stays, and activating the plugin again restores both.
 - Disconnecting, or deleting the plugin, revokes the connection at Stackin.
 - The connection belongs to the address of the site. On a copy with another address the plugin sends nothing, and disconnecting it does not touch the original store.
@@ -86,9 +87,9 @@ composer test
 
 ## Roadmap
 
-Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: the signed webhook route that receives the notices of Stackin, mapping an order to an NF-e, issuing on a paid order, the DANFE in the order screen, cancellation and the wordpress.org submission.
+Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: mapping an order to an NF-e, issuing on a paid order, the DANFE in the order screen, cancellation and the wordpress.org submission.
 
-Issuing a homologation NF-e from a local order is not possible until the webhook route ([#6](https://github.com/stackin-io/stackin-woocommerce/issues/6)), the order mapping ([#11](https://github.com/stackin-io/stackin-woocommerce/issues/11)) and the issuing job ([#12](https://github.com/stackin-io/stackin-woocommerce/issues/12)) land. Until then the tests use a fake Stackin and signed webhook deliveries, and never reach the network.
+Issuing a homologation NF-e from a local order is not possible until the order mapping ([#11](https://github.com/stackin-io/stackin-woocommerce/issues/11)) and the issuing job ([#12](https://github.com/stackin-io/stackin-woocommerce/issues/12)) land. Until then the tests use a fake Stackin and signed webhook deliveries, and never reach the network.
 
 ### Limits of the planned first version
 
