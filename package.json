@@ -1,0 +1,12 @@
+{
+  "name": "stackin-woocommerce",
+  "private": true,
+  "description": "Development environment of the Stackin plugin for WooCommerce",
+  "license": "GPL-2.0-or-later",
+  "scripts": {
+    "wp": "wp-env"
+  },
+  "devDependencies": {
+    "@wordpress/env": "12.4.1"
+  }
+}
