@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: ["develop", "master"]
+  push:
+    branches: ["develop", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (${{ matrix.site }} WordPress, HPOS and legacy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        site: ["latest", "minimum"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: npm ci
+      - run: composer prefix
+      - name: Run the suite
+        run: bash bin/test.sh "${{ matrix.site }}"
+      - name: Stop the site
+        if: always()
+        run: npx wp-env stop --config ".wp-env.${{ matrix.site }}.json"
+      - name: Summary
+        if: always()
+        run: echo "${{ matrix.site }} site, HPOS and legacy order storage, job status ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

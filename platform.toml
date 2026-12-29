@@ -2,7 +2,7 @@
 name = "stackin-woocommerce"
 type = "plugin"
 language = "php"
-ci = "jenkins"
+ci = "github"
 
 [source_host]
 kind = "github"
