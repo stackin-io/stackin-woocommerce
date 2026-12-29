@@ -13,7 +13,7 @@ The last column says one of three things:
 | Command | What it proves |
 |---|---|
 | `composer check` | syntax, WordPress-Extra and WordPress-Docs (escaping, sanitizing, nonces, prefixes, text domain, prepared SQL), PHP 8.1 compatibility, static analysis |
-| `composer plugin-check` | the directory's own [Plugin Check](https://wordpress.org/plugins/plugin-check/) on the built package. It exits with an error only on an error: read its warnings too, until [#43](https://github.com/stackin-io/stackin-woocommerce/issues/43) |
+| `composer plugin-check` | the directory's own [Plugin Check](https://wordpress.org/plugins/plugin-check/) on the built package. It fails on an error and on a warning |
 | `composer build && unzip -l build/stackin-nfe-for-woocommerce.zip` | what the package contains |
 | `composer licenses --no-dev` | the license of each bundled library |
 | `composer audit --locked --no-dev` | no known vulnerability in the bundled libraries |
