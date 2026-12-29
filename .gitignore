@@ -1,0 +1,11 @@
+/vendor/
+/vendor-prefixed/
+/build/
+/node_modules/
+/.phpunit.result.cache
+/.phpunit.cache/
+/.wp-env.override.json
+/.wp-env.*.override.json
+/.worktrees/
+.DS_Store
+.env
