@@ -23,8 +23,8 @@ final class BuyerData {
 	 * Takes the clean fields.
 	 *
 	 * @param string       $tax_id                CPF or CNPJ, without punctuation.
-	 * @param string       $state_registration    Digits or ISENTO, only of a company.
-	 * @param string       $company_name          Name of the company, only with a CNPJ.
+	 * @param string       $state_registration    Digits or ISENTO.
+	 * @param string       $company_name          Name of the company, only when the buyer said to be one.
 	 * @param string       $billing_number        Number of the billing address.
 	 * @param string       $billing_neighborhood  Neighborhood of the billing address.
 	 * @param string       $shipping_number       Number of the shipping address.

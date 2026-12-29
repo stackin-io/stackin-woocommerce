@@ -92,6 +92,17 @@ final class BrazilianMarketTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A neighborhood of one character, such as a dash, counts as absent.
+	 */
+	public function test_drops_a_neighborhood_of_one_character(): void {
+		$order = $this->order( array( '_billing_neighborhood' => '-' ) );
+		$buyer = ( new BrazilianMarket() )->read( $order );
+
+		$this->assertInstanceOf( BuyerData::class, $buyer );
+		$this->assertSame( '', $buyer->billing_neighborhood );
+	}
+
+	/**
 	 * An order of another checkout has nothing to read.
 	 */
 	public function test_tells_an_order_without_its_fields(): void {

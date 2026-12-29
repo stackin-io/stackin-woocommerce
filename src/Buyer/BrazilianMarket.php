@@ -68,11 +68,20 @@ final class BrazilianMarket implements BuyerFiscalData {
 			$registration,
 			$is_company ? trim( $order->get_billing_company() ) : '',
 			$fields['_billing_number'],
-			$fields['_billing_neighborhood'],
+			self::neighborhood( $fields['_billing_neighborhood'] ),
 			$fields['_shipping_number'],
-			$fields['_shipping_neighborhood'],
+			self::neighborhood( $fields['_shipping_neighborhood'] ),
 			$invalid
 		);
+	}
+
+	/**
+	 * Neighborhood, or empty when it is a single character, which an NF-e refuses.
+	 *
+	 * @param string $typed What the buyer typed.
+	 */
+	private static function neighborhood( string $typed ): string {
+		return mb_strlen( $typed ) < 2 ? '' : $typed;
 	}
 
 	/**
