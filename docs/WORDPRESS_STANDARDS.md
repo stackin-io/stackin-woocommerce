@@ -99,7 +99,7 @@ Most reviews are refused for one of the first three rules.
 | SQL with a variable goes through `$wpdb->prepare` | [Common Vulnerabilities](https://developer.wordpress.org/apis/security/common-vulnerabilities/) | `src/Connection/DatabaseLock.php`; PHPCS `PreparedSQL` |
 | Redirect with `wp_safe_redirect`, then `exit` | [Common Vulnerabilities](https://developer.wordpress.org/apis/security/common-vulnerabilities/) | `src/Admin/SettingsTab.php`, which allows only the host of Stackin besides the site |
 | No `eval`, no code from a request, no upload outside `wp_handle_upload` | [Common issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/) | `AGENTS.md`; Plugin Check |
-| The directory scans each release and can hold it; a report of a vulnerability is answered and fixed at once | [Automated Security Review](https://developer.wordpress.org/plugins/wordpress-org/automated-security-review/), [Plugin Security](https://developer.wordpress.org/plugins/wordpress-org/plugin-security/) | **Open**: [#22](https://github.com/stackin-io/stackin-woocommerce/issues/22) reviews before the submission |
+| The directory scans each release and can hold it; a report of a vulnerability is answered and fixed at once | [Automated Security Review](https://developer.wordpress.org/plugins/wordpress-org/automated-security-review/), [Plugin Security](https://developer.wordpress.org/plugins/wordpress-org/plugin-security/) | The whole plugin was reviewed in [#22](https://github.com/stackin-io/stackin-woocommerce/issues/22). `composer audit --locked --no-dev` before each release |
 
 Rules of this project, stricter than the handbook: a credential is stored encrypted (`src/Connection/Cipher.php`) and never appears in HTML, a log, an order note or an exception.
 

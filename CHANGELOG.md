@@ -12,3 +12,8 @@ One section per release, in the format of [Keep a Changelog](https://keepachange
 - The connected store appears in the integrations of the company at Stackin, with a webhook address of its own. Deactivating or deleting the plugin removes both.
 - Settings tab that connects the store to one Stackin company through OAuth2 with PKCE, or through `STACKIN_API_KEY` in `wp-config.php`, and shows the environment and whether the company can issue an NF-e.
 - Plugin foundation: requirement notices, compatibility with high-performance order storage and with the cart and checkout blocks, and the Stackin PHP SDK under the plugin's own namespace.
+
+### Security
+
+- A webhook delivery that was captured is refused under another delivery id, because the id is not part of the signature.
+- `STACKIN_API_KEY` stays out of a dump of the plugin's objects.
