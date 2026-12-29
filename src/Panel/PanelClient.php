@@ -53,6 +53,17 @@ final class PanelClient extends Client {
 	}
 
 	/**
+	 * Replaces the state of an order in the panel.
+	 *
+	 * @param string               $account_id Id of the store.
+	 * @param string               $order_id   Id of the order.
+	 * @param array<string, mixed> $state      Whole state of the order.
+	 */
+	public function put_order( string $account_id, string $order_id, array $state ): void {
+		$this->send( 'PUT', self::path( $account_id ) . '/orders/' . rawurlencode( $order_id ), $state );
+	}
+
+	/**
 	 * One-time code that opens the store in the panel.
 	 *
 	 * @param string $account_id Id of the store.
