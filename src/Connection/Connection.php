@@ -1,0 +1,119 @@
+<?php
+/**
+ * Connection of the store to one Stackin company.
+ *
+ * @package Stackin\WooCommerce
+ */
+
+declare( strict_types=1 );
+
+namespace Stackin\WooCommerce\Connection;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The company the store issues for and the credential that reaches it.
+ */
+final class Connection {
+
+	public const HOMOLOGATION = 'homologation';
+	public const PRODUCTION   = 'production';
+
+	/**
+	 * Takes the parts; a connection has either tokens or the fingerprint of the key in wp-config.php.
+	 *
+	 * @param string $company_id      Company id at Stackin.
+	 * @param string $company_name    Company name.
+	 * @param string $tax_id          Company CNPJ, digits only.
+	 * @param string $environment     One of the environment constants.
+	 * @param string $client_id       OAuth client that holds the tokens.
+	 * @param string $access_token    Access token.
+	 * @param string $refresh_token   Refresh token.
+	 * @param int    $expires_at      Unix time when the access token expires.
+	 * @param string $key_fingerprint Fingerprint of the API key, empty for OAuth.
+	 */
+	public function __construct(
+		public readonly string $company_id,
+		public readonly string $company_name,
+		public readonly string $tax_id,
+		public readonly string $environment,
+		public readonly string $client_id = '',
+		#[\SensitiveParameter]
+		public readonly string $access_token = '',
+		#[\SensitiveParameter]
+		public readonly string $refresh_token = '',
+		public readonly int $expires_at = 0,
+		public readonly string $key_fingerprint = ''
+	) {}
+
+	/**
+	 * The same connection with a renewed pair of tokens.
+	 *
+	 * @param string $access_token  Access token.
+	 * @param string $refresh_token Refresh token.
+	 * @param int    $expires_at    Unix time when the access token expires.
+	 */
+	public function with_tokens( #[\SensitiveParameter] string $access_token, #[\SensitiveParameter] string $refresh_token, int $expires_at ): self {
+		return new self(
+			$this->company_id,
+			$this->company_name,
+			$this->tax_id,
+			$this->environment,
+			$this->client_id,
+			$access_token,
+			$refresh_token,
+			$expires_at
+		);
+	}
+
+	/**
+	 * Whether the credential is the API key of wp-config.php.
+	 */
+	public function uses_key(): bool {
+		return '' !== $this->key_fingerprint;
+	}
+
+	/**
+	 * Rebuilds a connection, or null when a part is missing.
+	 *
+	 * @param mixed $data Result of to_array().
+	 */
+	public static function from_array( mixed $data ): ?self {
+		if ( ! is_array( $data ) || empty( $data['company_id'] ) ) {
+			return null;
+		}
+
+		return new self(
+			(string) $data['company_id'],
+			(string) ( $data['company_name'] ?? '' ),
+			(string) ( $data['tax_id'] ?? '' ),
+			(string) ( $data['environment'] ?? '' ),
+			(string) ( $data['client_id'] ?? '' ),
+			(string) ( $data['access_token'] ?? '' ),
+			(string) ( $data['refresh_token'] ?? '' ),
+			(int) ( $data['expires_at'] ?? 0 ),
+			(string) ( $data['key_fingerprint'] ?? '' )
+		);
+	}
+
+	/**
+	 * Every part, to be encrypted.
+	 *
+	 * @return array<string, string|int>
+	 */
+	public function to_array(): array {
+		return get_object_vars( $this );
+	}
+
+	/**
+	 * What a dump shows: never the tokens.
+	 *
+	 * @return array<string, string>
+	 */
+	public function __debugInfo(): array {
+		return array(
+			'company_id'  => $this->company_id,
+			'environment' => $this->environment,
+		);
+	}
+}
