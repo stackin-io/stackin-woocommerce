@@ -26,8 +26,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Panel {
 
-	public const HOST  = 'app.stackin.io';
-	public const ROUTE = 'stackin/v1/webhook';
+	public const HOST = 'app.stackin.io';
+
+	public const ROUTE_NAMESPACE = 'stackin/v1';
+	public const ROUTE_PATH      = '/webhook';
 
 	public const EVENTS = array( 'integration.disconnect' );
 
@@ -114,7 +116,7 @@ final class Panel {
 	 * Address of the webhook route.
 	 */
 	public static function webhook_url(): string {
-		return rest_url( self::ROUTE );
+		return rest_url( self::ROUTE_NAMESPACE . self::ROUTE_PATH );
 	}
 
 	/**
