@@ -30,7 +30,7 @@ WordPress plugin that will issue the NF-e (nota fiscal eletronica) of paid WooCo
 2. Choose the zip, click Install Now and then Activate.
 3. Open WooCommerce > Settings > Stackin and connect the store.
 
-The link works from the first [release](https://github.com/stackin-io/stackin-woocommerce/releases) on, and there is none yet. Until then, run `composer build` and upload `build/stackin-nfe-for-woocommerce.zip`. The plugin is not on wordpress.org yet.
+The link always serves the zip of the newest [release](https://github.com/stackin-io/stackin-woocommerce/releases). To build the package from the source instead, run `composer build` and upload `build/stackin-nfe-for-woocommerce.zip`. The plugin is not on wordpress.org yet.
 
 ## What works today
 
@@ -149,7 +149,7 @@ These cases stay out of the first version that issues:
 
 ## Release
 
-There is no published release yet. To cut one:
+The newest release is the one the download link serves. To cut one:
 
 1. In a pull request to `develop`, set the same version in the plugin header and in the `Stable tag` of `readme.txt`, and move the `Unreleased` entries of [CHANGELOG.md](CHANGELOG.md) and the changelog of `readme.txt` under it.
 2. Promote `develop` to `master` with a pull request.
