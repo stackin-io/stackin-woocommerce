@@ -97,7 +97,8 @@
             "exclude_from_copy": {
                 "file_patterns": [
                     "/\\/stackin-php-sdk\\/(?!src\\/|LICENSE)/",
-                    "/\\/(README|CHANGELOG|UPGRADING|CONTRIBUTING)\\.md$/"
+                    "/\\/(README|CHANGELOG|UPGRADING|CONTRIBUTING)\\.md$/",
+                    "/\\/http-message\\/docs\\//"
                 ]
             }
         }

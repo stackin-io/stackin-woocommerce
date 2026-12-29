@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:          Stackin NF-e for WooCommerce
- * Plugin URI:           https://stackin.io
+ * Plugin URI:           https://github.com/stackin-io/stackin-woocommerce
  * Description:          Connects WooCommerce to a Stackin company. This version does not issue invoices yet.
  * Version:              0.1.0
  * Requires at least:    6.5
