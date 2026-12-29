@@ -27,6 +27,7 @@ defined( 'ABSPATH' ) || exit;
 final class WebhookRoute {
 
 	private const PROVIDER = 'woocommerce';
+	private const USED     = 'stackin_webhook_used_';
 
 	/**
 	 * Takes its collaborators.
@@ -70,9 +71,10 @@ final class WebhookRoute {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	public function receive( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$body = (string) $request->get_body();
+		$body      = (string) $request->get_body();
+		$signature = (string) $request->get_header( 'Stackin-Signature' );
 
-		if ( ! Signature::is_valid( (string) $request->get_header( 'Stackin-Signature' ), $body, $this->accounts->webhook_secret() ) ) {
+		if ( ! Signature::is_valid( $signature, $body, $this->accounts->webhook_secret() ) ) {
 			return new WP_Error( 'stackin_invalid_signature', __( 'The signature is not valid.', 'stackin-nfe-for-woocommerce' ), array( 'status' => 401 ) );
 		}
 
@@ -90,12 +92,34 @@ final class WebhookRoute {
 		}
 
 		try {
-			$is_new = $this->lock->hold( static fn (): bool => WebhookJob::enqueue( $envelope['event'], $delivery_id, $connection->id ) );
+			$is_new = $this->lock->hold( static fn (): bool => self::enqueue_once( $signature, $envelope['event'], $delivery_id, $connection->id ) );
 		} catch ( RuntimeException ) {
 			return new WP_Error( 'stackin_not_queued', __( 'The delivery was not queued. Send it again.', 'stackin-nfe-for-woocommerce' ), array( 'status' => 503 ) );
 		}
 
 		return new WP_REST_Response( array( 'status' => $is_new ? 'queued' : 'repeated' ) );
+	}
+
+	/**
+	 * Queues a delivery whose signature was not used yet. The id of a delivery is not signed, so it does not tell a replay by itself.
+	 *
+	 * @param string $signature     Value of the Stackin-Signature header, already checked.
+	 * @param string $event         Event of the delivery.
+	 * @param string $delivery_id   Id of the delivery.
+	 * @param string $connection_id Id of the connection in force.
+	 * @return bool Whether the delivery is new.
+	 */
+	private static function enqueue_once( string $signature, string $event, string $delivery_id, string $connection_id ): bool {
+		$used = self::USED . hash( 'sha256', $signature );
+
+		if ( false !== get_transient( $used ) ) {
+			return false;
+		}
+
+		$is_new = WebhookJob::enqueue( $event, $delivery_id, $connection_id );
+		set_transient( $used, '1', 2 * Signature::TOLERANCE );
+
+		return $is_new;
 	}
 
 	/**
