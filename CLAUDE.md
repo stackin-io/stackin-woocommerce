@@ -1,6 +1,6 @@
 # stackin-woocommerce
 
-WordPress plugin that will issue the NF-e of paid WooCommerce orders through the Stackin API. Only the foundation exists; the plan is in [PLAN_WOOCOMMERCE.md](https://github.com/stackin-io/strategy/blob/master/integrations/woocommerce/PLAN_WOOCOMMERCE.md). The rules for code and flow are in [AGENTS.md](AGENTS.md).
+WordPress plugin that will issue the NF-e of paid WooCommerce orders through the Stackin API. Today it only connects the store; the plan is in [PLAN_WOOCOMMERCE.md](https://github.com/stackin-io/strategy/blob/master/integrations/woocommerce/PLAN_WOOCOMMERCE.md). The rules for code and flow are in [AGENTS.md](AGENTS.md).
 
 ## Skills
 
