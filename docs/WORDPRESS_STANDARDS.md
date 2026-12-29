@@ -67,7 +67,7 @@ Source of all 18: [Detailed Plugin Guidelines](https://developer.wordpress.org/p
 | The Plugin URI belongs only to this plugin | [Header Requirements](https://developer.wordpress.org/plugins/plugin-basics/header-requirements/), [How Your Readme.txt Works](https://developer.wordpress.org/plugins/wordpress-org/how-your-readme-txt-works/) | This repository |
 | `Requires at least`, `Requires PHP` and `Requires Plugins` are declared | [Header Requirements](https://developer.wordpress.org/plugins/plugin-basics/header-requirements/) | `stackin-nfe-for-woocommerce.php`; `src/Requirements.php` also checks WooCommerce |
 | The license is declared, the same one in every file | [Including a Software License](https://developer.wordpress.org/plugins/plugin-basics/including-a-software-license/), [Common issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/) | Header, `readme.txt`, `LICENSE`, `composer.json` |
-| The directory builds the slug from the Plugin Name. It can be changed once before the review, and never after the approval | [Add your plugin](https://wordpress.org/plugins/developers/add/), [Plugin Developer FAQ](https://developer.wordpress.org/plugins/wordpress-org/plugin-developer-faq/) | **Open**: "NF-e" gives `stackin-nf-e-for-woocommerce`, and the plugin uses `stackin-nfe-for-woocommerce`. [#23](https://github.com/stackin-io/stackin-woocommerce/issues/23) asks for the change at the submission |
+| The directory builds the slug from the Plugin Name. It can be changed once before the review, and never after the approval | [Add your plugin](https://wordpress.org/plugins/developers/add/), [Plugin Developer FAQ](https://developer.wordpress.org/plugins/wordpress-org/plugin-developer-faq/) | **Open**: "NF-e" gives `stackin-nf-e-for-woocommerce`, and the plugin uses `stackin-nfe-for-woocommerce`. [#23](https://github.com/stackin-io/stackin-woocommerce/issues/23) asks for the change at the submission, as [SUBMISSION.md](SUBMISSION.md#name-and-slug) says |
 
 ## Code
 
@@ -163,15 +163,15 @@ Source: [How Your Readme.txt Works](https://developer.wordpress.org/plugins/word
 | 1 to 5 tags | 5 tags |
 | `Tested up to` is a released version of WordPress, numbers only | 7.2, the current one |
 | `Stable tag` is the version of the header, never `trunk` | 0.1.0 in both |
-| Contributors are wordpress.org user names | **Open**: `stackin` exists there; [#23](https://github.com/stackin-io/stackin-woocommerce/issues/23) confirms that the account is ours |
+| Contributors are wordpress.org user names | `stackinio`, the account of the company |
 | Every sentence is true for the version it ships with | `AGENTS.md` |
 
 ## Submission and release
 
 | Rule | Source | Here |
 |---|---|---|
-| The account that submits is the company's, with an e-mail that a person reads | [Plugin Developer FAQ](https://developer.wordpress.org/plugins/wordpress-org/plugin-developer-faq/), [Detailed Plugin Guidelines](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/) | **Open**: [#23](https://github.com/stackin-io/stackin-woocommerce/issues/23) |
-| Icon 128x128 and 256x256, banner 772x250 and 1544x500, screenshots numbered as in the readme. They live in `assets/` of Subversion, not in the package | [How Your Plugin Assets Work](https://developer.wordpress.org/plugins/wordpress-org/plugin-assets/) | **Open**: [#20](https://github.com/stackin-io/stackin-woocommerce/issues/20) |
+| The account that submits is the company's, with an e-mail that a person reads | [Plugin Developer FAQ](https://developer.wordpress.org/plugins/wordpress-org/plugin-developer-faq/), [Detailed Plugin Guidelines](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/) | `stackinio`; the steps are in [SUBMISSION.md](SUBMISSION.md) |
+| Icon 128x128 and 256x256, banner 772x250 and 1544x500, screenshots numbered as in the readme. They live in `assets/` of Subversion, not in the package | [How Your Plugin Assets Work](https://developer.wordpress.org/plugins/wordpress-org/plugin-assets/) | Icon and banner in `.wordpress-org/`. **Open**: the screenshots, listed in [SUBMISSION.md](SUBMISSION.md#screenshots) |
 | Files go to `trunk`, not to a subfolder; a release is a copy of `trunk` in `tags/`, named with numbers and dots | [Using Subversion](https://developer.wordpress.org/plugins/wordpress-org/how-to-use-subversion/) | **Open**: [#21](https://github.com/stackin-io/stackin-woocommerce/issues/21) |
 | A release can need a confirmation by e-mail | [Release Confirmation](https://developer.wordpress.org/plugins/wordpress-org/release-confirmation-emails/) | **Open**: [#21](https://github.com/stackin-io/stackin-woocommerce/issues/21) |
 

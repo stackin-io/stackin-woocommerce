@@ -139,6 +139,8 @@ There is no published release and no release pipeline yet ([#21](https://github.
 - API reference: <https://docs.stackin.io>
 - Bugs and questions: [open an issue](https://github.com/stackin-io/stackin-woocommerce/issues)
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Submission to the plugin directory: [docs/SUBMISSION.md](docs/SUBMISSION.md)
+- Submission to the WooCommerce Marketplace: [docs/WOOCOMMERCE_MARKETPLACE.md](docs/WOOCOMMERCE_MARKETPLACE.md)
 
 ## License
 
