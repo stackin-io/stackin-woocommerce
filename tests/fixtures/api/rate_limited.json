@@ -1,0 +1,9 @@
+{
+  "status": 429,
+  "headers": {
+    "Retry-After": "17"
+  },
+  "body": {
+    "detail": "Rate limit reached: 60 requests per 60s for this operation. Retry after the window resets."
+  }
+}

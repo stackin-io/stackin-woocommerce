@@ -1,0 +1,12 @@
+{
+  "status": 422,
+  "headers": {},
+  "body": {
+    "detail": {
+      "code": "ITEM_TAX_REQUIRED",
+      "message": "items[0]: the item's tax_situation 201 needs the ICMS base and rate, which the catalog does not keep. Send items[0].product.br.tax for this line.",
+      "item_id": "00000000-0000-4000-8000-0000000000a1",
+      "index": 0
+    }
+  }
+}

@@ -2,14 +2,34 @@
 
 ## Setup
 
-You need PHP 8.1 or later and Composer.
+You need PHP 8.1 or later and Composer. The tests also need Node 20 or later and a running Docker.
 
 ```bash
 composer install
+npm install
 composer build
 ```
 
 `composer prefix` writes `vendor-prefixed/`, the copy of the Stackin SDK and its dependencies that the plugin loads. Run it after every dependency change; without it the plugin only shows a notice. `composer build` does the same and writes the installable package to `build/`.
+
+## Tests
+
+```bash
+composer test            # latest WordPress and WooCommerce, PHP 8.5
+composer test:minimum    # WordPress 6.5, WooCommerce 8.9, PHP 8.1
+```
+
+Each command starts its own site with `@wordpress/env` and runs the suite twice: orders in the custom tables (HPOS), then in the posts table. PHPUnit options go after `--`, such as `composer test -- --filter FakeStackin`.
+
+No test reaches the network. The support classes are in `tests/Support`:
+
+| Class | Use |
+|---|---|
+| `OrderFactory` | products and orders through the WooCommerce CRUD API |
+| `FakeStackin` | answers the SDK from a queue and records its requests; `will_answer_with()` replays an answer from `tests/fixtures/api` |
+| `SignedWebhook` | a webhook delivery signed the way the API signs it, as a `WP_REST_Request` |
+
+Stop the sites with `npx wp-env stop --config .wp-env.latest.json` and `--config .wp-env.minimum.json`.
 
 ## Flow
 
