@@ -171,7 +171,7 @@ Source: [How Your Readme.txt Works](https://developer.wordpress.org/plugins/word
 | Rule | Source | Here |
 |---|---|---|
 | The account that submits is the company's, with an e-mail that a person reads | [Plugin Developer FAQ](https://developer.wordpress.org/plugins/wordpress-org/plugin-developer-faq/), [Detailed Plugin Guidelines](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/) | `stackinio`; the steps are in [SUBMISSION.md](SUBMISSION.md) |
-| Icon 128x128 and 256x256, banner 772x250 and 1544x500, screenshots numbered as in the readme. They live in `assets/` of Subversion, not in the package | [How Your Plugin Assets Work](https://developer.wordpress.org/plugins/wordpress-org/plugin-assets/) | Icon and banner in `.wordpress-org/`. **Open**: the screenshots, listed in [SUBMISSION.md](SUBMISSION.md#screenshots) |
+| Icon 128x128 and 256x256, banner 772x250 and 1544x500, screenshots numbered as in the readme. They live in `assets/` of Subversion, not in the package | [How Your Plugin Assets Work](https://developer.wordpress.org/plugins/wordpress-org/plugin-assets/) | **Open**: [#20](https://github.com/stackin-io/stackin-woocommerce/issues/20) |
 | Files go to `trunk`, not to a subfolder; a release is a copy of `trunk` in `tags/`, named with numbers and dots | [Using Subversion](https://developer.wordpress.org/plugins/wordpress-org/how-to-use-subversion/) | **Open**: [#21](https://github.com/stackin-io/stackin-woocommerce/issues/21) |
 | A release can need a confirmation by e-mail | [Release Confirmation](https://developer.wordpress.org/plugins/wordpress-org/release-confirmation-emails/) | **Open**: [#21](https://github.com/stackin-io/stackin-woocommerce/issues/21) |
 

@@ -6,7 +6,7 @@ How the plugin goes from this repository to [wordpress.org/plugins](https://word
 
 | Check | How |
 |---|---|
-| The plugin does what its page says, and is complete | Guideline 16. This version connects the store and asks for the fiscal data; it issues no invoice, and every text says so. Issuing is [#12](https://github.com/stackin-io/stackin-woocommerce/issues/12) |
+| The plugin does what its page says, and is complete | Guideline 16. This version connects the store, asks for the fiscal data and lists the orders in the Stackin panel; it issues no invoice, and every text says so. Issuing is [#12](https://github.com/stackin-io/stackin-woocommerce/issues/12) |
 | No error and no warning | `composer plugin-check` |
 | `readme.txt` is valid | the same command, and the [readme validator](https://wordpress.org/plugins/developers/readme-validator/) |
 | The tests pass on the supported versions | the checks of `master` on GitHub Actions |
@@ -30,7 +30,7 @@ A person does these steps, signed in as `stackinio`, the account of the company.
 
 Text for the reviewer, when the form or the e-mail asks what the plugin does:
 
-> Stackin NF-e for WooCommerce connects a WooCommerce store in Brazil to one company at Stackin, a Brazilian service for fiscal documents, and adds the fiscal fields a Brazilian invoice needs (CPF or CNPJ, state registration, number and neighborhood) to the classic and to the block checkout. This version does not issue invoices. Nothing is sent to Stackin before a store manager clicks Connect and approves on a Stackin page (OAuth2 with PKCE); the readme lists what is sent afterwards, with the terms and the privacy policy. No feature is locked behind a payment. To test it, activate it next to WooCommerce and open WooCommerce > Settings > Stackin; the checkout fields appear after the connection. The bundled libraries are MIT, moved to the namespace of the plugin with Strauss. Source and build tools: https://github.com/stackin-io/stackin-woocommerce.
+> Stackin NF-e for WooCommerce connects a WooCommerce store in Brazil to one company at Stackin, a Brazilian service for fiscal documents, and adds the fiscal fields a Brazilian invoice needs (CPF or CNPJ, state registration, number and neighborhood) to the classic and to the block checkout. It also lists the orders of the store, by number and status and without data of the buyer, in the Stackin panel. This version does not issue invoices. Nothing is sent to Stackin before a store manager clicks Connect and approves on a Stackin page (OAuth2 with PKCE); the readme lists what is sent afterwards, with the terms and the privacy policy. No feature is locked behind a payment. To test it, activate it next to WooCommerce and open WooCommerce > Settings > Stackin; the checkout fields appear after the connection. The bundled libraries are MIT, moved to the namespace of the plugin with Strauss. Source and build tools: https://github.com/stackin-io/stackin-woocommerce.
 
 ## After the approval
 

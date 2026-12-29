@@ -52,6 +52,7 @@ The [Marketplace of WooCommerce.com](https://developer.woocommerce.com/docs/woo-
 > - Asks for the CPF or CNPJ, the state registration, the number and the neighborhood, in the block and in the classic checkout.
 > - Checks the digits of the CPF and of the CNPJ, letters included, before the order is placed.
 > - Shows in the settings whether the company is ready to issue an NF-e and what is missing.
+> - Lists your orders in the Stackin panel by number and status, without data of the buyer.
 > - Works next to Brazilian Market on WooCommerce without repeating its fields.
 >
 > **How to start**
@@ -75,7 +76,8 @@ The [Marketplace of WooCommerce.com](https://developer.woocommerce.com/docs/woo-
 > 3. Open WooCommerce > Settings > Stackin, click Connect with Stackin, choose the company and homologation, and approve.
 > 4. The tab shows the company, the environment and what is missing.
 > 5. Place an order with a billing address in Brazil, in the block and in the classic checkout. A CPF with wrong digits is refused.
-> 6. Click Disconnect. The fields leave the checkout.
+> 6. Click Open in the Stackin panel. The order is listed with its number and status.
+> 7. Click Disconnect. The fields leave the checkout.
 
 ## Compatibility
 
