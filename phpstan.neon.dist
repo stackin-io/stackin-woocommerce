@@ -1,5 +1,6 @@
 parameters:
 	level: 8
+	treatPhpDocTypesAsCertain: false
 	paths:
 		- stackin-nfe-for-woocommerce.php
 		- uninstall.php
@@ -15,10 +16,3 @@ parameters:
 		- vendor/php-stubs/wordpress-tests-stubs/wordpress-tests-stubs.php
 	scanDirectories:
 		- vendor-prefixed
-	ignoreErrors:
-		-
-			identifier: if.alwaysFalse
-			path: stackin-nfe-for-woocommerce.php
-		-
-			identifier: if.alwaysTrue
-			path: uninstall.php

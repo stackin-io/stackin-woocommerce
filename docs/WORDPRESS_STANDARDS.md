@@ -93,7 +93,7 @@ Most reviews are refused for one of the first three rules.
 | Rule | Source | Here |
 |---|---|---|
 | Escape every output, as late as possible, with the function of its context: `esc_html`, `esc_attr`, `esc_url`, `wp_kses`, `wp_json_encode`. Translated text too. `esc_url_raw` does not escape for output | [Escaping Data](https://developer.wordpress.org/apis/security/escaping-data/) | PHPCS `EscapeOutput`; `src/Admin/SettingsTab.php` |
-| Sanitize every input early, with `wp_unslash` first, and validate it. Read the fields by name, never the whole `$_POST` | [Sanitizing Data](https://developer.wordpress.org/apis/security/sanitizing/), [Validating Data](https://developer.wordpress.org/apis/security/data-validation/) | `handle_callback()` in `src/Admin/SettingsTab.php` reads four named fields; PHPCS `ValidatedSanitizedInput` |
+| Sanitize every input early, with `wp_unslash` first, and validate it. Read the fields by name, never the whole `$_POST` | [Sanitizing Data](https://developer.wordpress.org/apis/security/sanitizing/), [Validating Data](https://developer.wordpress.org/apis/security/data-validation/) | `handle_callback()` in `src/Admin/SettingsTab.php` reads four named fields, and `src/Checkout/` cleans and checks the fields of the buyer on the server; PHPCS `ValidatedSanitizedInput` |
 | Every form, link and AJAX call that changes something has a nonce: `check_admin_referer`, `check_ajax_referer` | [Nonces](https://developer.wordpress.org/apis/security/nonces/) | `authorize()` in `src/Admin/SettingsTab.php`; PHPCS `NonceVerification`. The return from the consent page cannot carry a nonce: the OAuth `state`, random, kept for that user and used once, takes its place |
 | A nonce is not a permission: check `current_user_can` as well, in the screen and in its handler | [Checking User Capabilities](https://developer.wordpress.org/plugins/security/checking-user-capabilities/), [Nonces](https://developer.wordpress.org/apis/security/nonces/) | `require_capability()` in `src/Admin/SettingsTab.php` runs in every handler, with `manage_woocommerce`; notices check the capability too |
 | SQL with a variable goes through `$wpdb->prepare` | [Common Vulnerabilities](https://developer.wordpress.org/apis/security/common-vulnerabilities/) | `src/Connection/DatabaseLock.php`; PHPCS `PreparedSQL` |
@@ -119,7 +119,7 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 | Rule | Source | Here |
 |---|---|---|
 | Deactivating stops temporary work and deletes no setting | [Activation / Deactivation Hooks](https://developer.wordpress.org/plugins/plugin-basics/activation-deactivation-hooks/) | `src/Plugin.php` unschedules the daily sync and asks Stackin to take the store out of its panel; the settings stay, and the next activation lists the store again |
-| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which takes the store out of the panel, revokes the connection and deletes the three options; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
+| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which takes the store out of the panel, revokes the connection and deletes the four options; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
 
 ## Privacy
 
@@ -127,7 +127,7 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 |---|---|---|
 | Suggest text for the privacy policy of the site: what is collected and where it is sent | [Suggesting text for the site privacy policy](https://developer.wordpress.org/plugins/privacy/suggesting-text-for-the-site-privacy-policy/) | **Open**: [#18](https://github.com/stackin-io/stackin-woocommerce/issues/18) |
 | Personal data the plugin keeps enters the export and the erasure of WordPress, in pages | [Exporter](https://developer.wordpress.org/plugins/privacy/adding-the-personal-data-exporter-to-your-plugin/), [Eraser](https://developer.wordpress.org/plugins/privacy/adding-the-personal-data-eraser-to-your-plugin/) | **Open**: [#18](https://github.com/stackin-io/stackin-woocommerce/issues/18) |
-| Collect only what is needed, and keep it out of the logs | [Privacy](https://developer.wordpress.org/plugins/privacy/) | The plugin reads no data of a buyer today; `AGENTS.md` |
+| Collect only what is needed, and keep it out of the logs | [Privacy](https://developer.wordpress.org/plugins/privacy/) | The checkout asks only for what an NF-e needs, stores it in the order and in the account, and sends it nowhere; the plugin logs none of it; `AGENTS.md` |
 
 ## Translation
 

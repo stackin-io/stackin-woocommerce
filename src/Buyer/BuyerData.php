@@ -43,6 +43,15 @@ final class BuyerData {
 	) {}
 
 	/**
+	 * Neighborhood, or empty when it is a single character, which an NF-e refuses.
+	 *
+	 * @param string $typed What the buyer typed.
+	 */
+	public static function neighborhood( string $typed ): string {
+		return mb_strlen( $typed ) < 2 ? '' : $typed;
+	}
+
+	/**
 	 * Whether the buyer has a CNPJ.
 	 */
 	public function is_company(): bool {

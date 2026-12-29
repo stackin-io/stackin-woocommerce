@@ -10,6 +10,8 @@ declare( strict_types=1 );
 namespace Stackin\WooCommerce\Admin;
 
 use Exception;
+use Stackin\WooCommerce\Buyer\BrazilianMarket;
+use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Api;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\Connection;
@@ -71,6 +73,7 @@ final class SettingsTab {
 	public function register(): void {
 		add_filter( 'woocommerce_settings_tabs_array', array( $this, 'add_tab' ), 60 );
 		add_action( 'woocommerce_settings_' . self::TAB, array( $this, 'render' ) );
+		add_action( 'woocommerce_update_options_' . self::TAB, array( $this, 'save' ) );
 		add_action( 'admin_notices', array( $this, 'render_lost_notice' ) );
 		add_action( 'admin_post_' . self::CONNECT, array( $this, 'handle_connect' ) );
 		add_action( 'admin_post_' . self::CONNECT_KEY, array( $this, 'handle_connect_key' ) );
@@ -213,8 +216,6 @@ final class SettingsTab {
 	 * Shows the tab.
 	 */
 	public function render(): void {
-		$GLOBALS['hide_save_button'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
-
 		$this->render_notice();
 
 		echo '<h2>' . esc_html__( 'Connection to Stackin', 'stackin-nfe-for-woocommerce' ) . '</h2>';
@@ -240,7 +241,27 @@ final class SettingsTab {
 			$failure = $error->getMessage();
 		}
 
+		if ( ! FieldRules::has_a_checkout() ) {
+			self::hide_save_button();
+			$this->render_connection( $connection, $readiness, $failure );
+
+			return;
+		}
+
+		echo '<button type="submit" name="save" value="1" class="screen-reader-text" tabindex="-1" aria-hidden="true"></button>';
 		$this->render_connection( $connection, $readiness, $failure );
+		woocommerce_admin_fields( self::checkout_settings() );
+	}
+
+	/**
+	 * Saves the settings of the checkout. WooCommerce has checked the nonce of its form.
+	 */
+	public function save(): void {
+		$this->require_capability();
+
+		if ( null !== $this->store->get() && FieldRules::has_a_checkout() ) {
+			woocommerce_update_options( self::checkout_settings() );
+		}
 	}
 
 	/**
@@ -260,9 +281,49 @@ final class SettingsTab {
 	}
 
 	/**
+	 * Hides the save button of WooCommerce where there is nothing to save.
+	 */
+	private static function hide_save_button(): void {
+		$GLOBALS['hide_save_button'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+	}
+
+	/**
+	 * Settings of the checkout, as WooCommerce takes them.
+	 *
+	 * @return list<array<string, string>>
+	 */
+	private static function checkout_settings(): array {
+		$description = BrazilianMarket::is_active()
+			? __( 'Brazilian Market on WooCommerce is active. It keeps its own fields in the classic checkout, and this plugin adds its fields only to the block checkout.', 'stackin-nfe-for-woocommerce' )
+			: __( 'The checkout asks the buyer for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address.', 'stackin-nfe-for-woocommerce' );
+
+		return array(
+			array(
+				'type'  => 'title',
+				'id'    => 'stackin_checkout',
+				'title' => __( 'Checkout', 'stackin-nfe-for-woocommerce' ),
+				'desc'  => $description,
+			),
+			array(
+				'type'    => 'checkbox',
+				'id'      => FieldRules::REQUIRE_OPTION,
+				'title'   => __( 'CPF or CNPJ', 'stackin-nfe-for-woocommerce' ),
+				'desc'    => __( 'Require a CPF or CNPJ from a buyer whose billing address is in Brazil', 'stackin-nfe-for-woocommerce' ),
+				'default' => 'yes',
+			),
+			array(
+				'type' => 'sectionend',
+				'id'   => 'stackin_checkout',
+			),
+		);
+	}
+
+	/**
 	 * Shows how to connect.
 	 */
 	private function render_disconnected(): void {
+		self::hide_save_button();
+
 		$uses_key = '' !== $this->store->api_key();
 		$why      = match ( $this->store->status() ) {
 			ConnectionStore::REVOKED    => __( 'Stackin refused the saved connection: it was revoked or it expired. Connect again.', 'stackin-nfe-for-woocommerce' ),

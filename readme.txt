@@ -14,6 +14,8 @@ Connects WooCommerce to a Stackin company. This version does not issue invoices 
 
 This is a development version. In WooCommerce > Settings > Stackin you connect the store to one Stackin company and see its environment and what it still needs to issue an NF-e.
 
+Once the store is connected, the checkout asks a buyer in Brazil for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. A setting makes the CPF or CNPJ optional. The answers stay in your store, in the order and in the account of the customer.
+
 It does not issue invoices.
 
 == External services ==
@@ -41,4 +43,4 @@ The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stacki
 == Changelog ==
 
 = 0.1.0 =
-* Development version: plugin foundation and connection to Stackin.
+* Development version: plugin foundation, connection to Stackin and the fiscal fields of the checkout.
