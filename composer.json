@@ -1,0 +1,105 @@
+{
+    "name": "stackin-io/stackin-woocommerce",
+    "description": "WordPress plugin that connects WooCommerce to the Stackin fiscal document API.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://stackin.io",
+    "require": {
+        "php": ">=8.1",
+        "stackin-io/stackin-php-sdk": "^0.34"
+    },
+    "require-dev": {
+        "brianhenryie/strauss": "^0.32",
+        "php-stubs/woocommerce-stubs": "^11.3",
+        "php-stubs/wordpress-tests-stubs": "^7.2",
+        "phpcompatibility/phpcompatibility-wp": "^2.1",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpunit/phpunit": "^9.6",
+        "szepeviktor/phpstan-wordpress": "^2.0",
+        "wp-coding-standards/wpcs": "^3.4",
+        "yoast/phpunit-polyfills": "^4.0"
+    },
+    "replace": {
+        "symfony/polyfill-php80": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Stackin\\WooCommerce\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Stackin\\WooCommerce\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "autoloader-suffix": "StackinWooCommerce",
+        "platform": {
+            "php": "8.1.0"
+        },
+        "sort-packages": true,
+        "process-timeout": 0,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "phpstan/extension-installer": true
+        }
+    },
+    "scripts": {
+        "prefix": "strauss",
+        "build": [
+            "@prefix",
+            "bash bin/build.sh"
+        ],
+        "test": "bash bin/test.sh latest",
+        "test:minimum": "bash bin/test.sh minimum",
+        "lint": "bash bin/lint.sh",
+        "phpcs": "phpcs",
+        "phpcbf": "phpcbf",
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "plugin-check": [
+            "@build",
+            "bash bin/plugin-check.sh"
+        ],
+        "check": [
+            "@lint",
+            "@phpcs",
+            "@phpstan"
+        ]
+    },
+    "scripts-descriptions": {
+        "prefix": "Write the prefixed copy of the runtime dependencies to vendor-prefixed/.",
+        "build": "Prefix the dependencies and write build/stackin-nfe-for-woocommerce and its zip.",
+        "test": "Run the tests on the latest WordPress and WooCommerce, in both order storages (needs Docker).",
+        "test:minimum": "Run the tests on the oldest supported WordPress, WooCommerce and PHP (needs Docker).",
+        "lint": "Check the PHP syntax of every file.",
+        "phpcs": "Check the WordPress coding standards.",
+        "phpcbf": "Fix the coding standard errors that can be fixed automatically.",
+        "phpstan": "Run the static analysis (needs composer prefix).",
+        "plugin-check": "Build the package and run the wordpress.org Plugin Check on it (needs Docker).",
+        "check": "Run lint, phpcs and phpstan, the checks that need no Docker."
+    },
+    "extra": {
+        "strauss": {
+            "target_directory": "vendor-prefixed",
+            "namespace_prefix": "Stackin\\WooCommerce\\Vendor\\",
+            "classmap_prefix": "Stackin_WooCommerce_Vendor_",
+            "constant_prefix": "STACKIN_WOOCOMMERCE_VENDOR_",
+            "functions_prefix": "stackin_woocommerce_vendor_",
+            "packages": [
+                "stackin-io/stackin-php-sdk"
+            ],
+            "delete_vendor_packages": false,
+            "delete_vendor_files": false,
+            "include_modified_date": false,
+            "include_author": false,
+            "exclude_from_copy": {
+                "file_patterns": [
+                    "/\\/stackin-php-sdk\\/(?!src\\/|LICENSE)/",
+                    "/\\/(README|CHANGELOG|UPGRADING|CONTRIBUTING)\\.md$/"
+                ]
+            }
+        }
+    }
+}

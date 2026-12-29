@@ -1,0 +1,7 @@
+{
+  "status": 409,
+  "headers": {},
+  "body": {
+    "detail": "A request with Idempotency-Key 'woocommerce:store:order:42:1' is still in progress."
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "status": 422,
+  "headers": {},
+  "body": {
+    "detail": {
+      "code": "ITEM_INACTIVE",
+      "message": "Item 00000000-0000-4000-8000-0000000000a1 is deactivated; reactivate it first.",
+      "item_id": "00000000-0000-4000-8000-0000000000a1"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/wp-env.json",
+  "core": null,
+  "phpVersion": "8.5",
+  "port": 8890,
+  "testsEnvironment": false,
+  "plugins": [
+    "https://downloads.wordpress.org/plugin/woocommerce.zip"
+  ],
+  "mappings": {
+    "wp-content/plugins/stackin-nfe-for-woocommerce": "."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "status": 502,
+  "headers": {},
+  "body": {
+    "detail": "Authorizer error (OUTCOME_UNKNOWN): the NF-e 42261211222333000181550010000000421123456789 was sent and the SEFAZ never answered (timed out); it could not be asked whether it authorized it — the document was sent, the tax authority never answered, and it could not be asked afterwards whether it issued it. It may exist. Do not send the same request again: consult document_id at the authority (the NF-e access key, or the NFS-e DPS id) once it is back, and issue again only if it is not there.",
+    "error": {
+      "code": "OUTCOME_UNKNOWN",
+      "source": "transport",
+      "message": "the NF-e 42261211222333000181550010000000421123456789 was sent and the SEFAZ never answered (timed out); it could not be asked whether it authorized it",
+      "guidance": "the document was sent, the tax authority never answered, and it could not be asked afterwards whether it issued it. It may exist. Do not send the same request again: consult document_id at the authority (the NF-e access key, or the NFS-e DPS id) once it is back, and issue again only if it is not there.",
+      "invoice_id": null,
+      "retryable": false,
+      "document_id": "42261211222333000181550010000000421123456789",
+      "document_type": "nfe",
+      "status_url": "https://app.stackin.io/status"
+    }
+  }
+}
