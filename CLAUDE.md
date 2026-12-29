@@ -1,6 +1,6 @@
 # stackin-woocommerce
 
-WordPress plugin that will issue the NF-e of paid WooCommerce orders through the Stackin API. Today it only connects the store; the [issues](https://github.com/stackin-io/stackin-woocommerce/issues) track what comes next. The rules for code and flow are in [AGENTS.md](AGENTS.md).
+WordPress plugin that will issue the NF-e of paid WooCommerce orders through the Stackin API. Today it connects the store and reports its orders to the Stackin panel; the [issues](https://github.com/stackin-io/stackin-woocommerce/issues) track what comes next. The rules for code and flow are in [AGENTS.md](AGENTS.md).
 
 ## Never write unnecessary comments in code
 

@@ -136,4 +136,13 @@ final class ConnectionStore {
 	public function clear(): void {
 		delete_option( self::OPTION );
 	}
+
+	/**
+	 * What a dump shows: never the API key.
+	 *
+	 * @return array<string, string>
+	 */
+	public function __debugInfo(): array {
+		return array( 'status' => $this->status() );
+	}
 }
