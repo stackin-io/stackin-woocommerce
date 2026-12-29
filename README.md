@@ -60,6 +60,7 @@ The fields appear in the classic and in the block checkout once the store is con
 
 - The CPF or CNPJ is required, unless **Require a CPF or CNPJ** is unticked in the settings tab. A CNPJ with letters is accepted.
 - The state registration (IE) is required from a buyer who ticks that they pay ICMS, and is optional for the others.
+- The payment page of an order created by the merchant does not ask for these fields.
 - The answers are stored in the order and in the account of the customer, under the same names in both checkouts. They are not sent to Stackin.
 - With [Brazilian Market on WooCommerce](https://wordpress.org/plugins/woocommerce-extra-checkout-fields-for-brazil/) active, its own fields stay in the classic checkout and this plugin adds none there. When the checkout page of the store is the block checkout, where Brazilian Market has no fields, this plugin adds its own.
 - The texts are in English. The translation to Brazilian Portuguese is [#19](https://github.com/stackin-io/stackin-woocommerce/issues/19).

@@ -12,10 +12,8 @@ namespace Stackin\WooCommerce\Checkout;
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
 use Stackin\WooCommerce\Buyer\BuyerData;
 use Stackin\WooCommerce\Buyer\OwnFields;
-use Stackin\WooCommerce\Buyer\StateRegistration;
 use Stackin\WooCommerce\Buyer\TaxId;
 use WC_Order;
-use WP_Error;
 use WP_REST_Request;
 
 defined( 'ABSPATH' ) || exit;
@@ -84,6 +82,15 @@ final class BlockCheckout {
 
 		$errors = FieldRules::errors( ( new OwnFields() )->read( $order ) ?? new BuyerData(), $order->get_billing_country() );
 
+		foreach ( array(
+			'billing'  => $order->get_billing_country(),
+			'shipping' => $order->get_shipping_country(),
+		) as $group => $country ) {
+			if ( FieldRules::refuses_neighborhood( self::text( OwnFields::service()->get_field_from_object( OwnFields::NEIGHBORHOOD, $order, $group ) ), $country ) ) {
+				$errors['neighborhood'] = FieldRules::invalid_neighborhood();
+			}
+		}
+
 		if ( array() !== $errors ) {
 			throw new RouteException( 'stackin_invalid_buyer', esc_html( implode( ' ', $errors ) ), 400 );
 		}
@@ -103,40 +110,7 @@ final class BlockCheckout {
 	}
 
 	/**
-	 * Refuses a CPF or CNPJ that is not valid.
-	 *
-	 * @param mixed $value What the buyer typed.
-	 */
-	public static function validate_tax_id( mixed $value ): ?WP_Error {
-		$typed = self::text( $value );
-
-		return '' === $typed || '' !== TaxId::cnpj( $typed ) . TaxId::cpf( $typed ) ? null : new WP_Error( 'stackin_invalid_tax_id', FieldRules::invalid_tax_id() );
-	}
-
-	/**
-	 * Refuses a state registration that is not valid.
-	 *
-	 * @param mixed $value What the buyer typed.
-	 */
-	public static function validate_state_registration( mixed $value ): ?WP_Error {
-		$typed = self::text( $value );
-
-		return '' === $typed || '' !== StateRegistration::clean( $typed ) ? null : new WP_Error( 'stackin_invalid_state_registration', FieldRules::invalid_state_registration() );
-	}
-
-	/**
-	 * Refuses a neighborhood that an NF-e would refuse.
-	 *
-	 * @param mixed $value What the buyer typed.
-	 */
-	public static function validate_neighborhood( mixed $value ): ?WP_Error {
-		$typed = self::text( $value );
-
-		return '' === $typed || '' !== BuyerData::neighborhood( $typed ) ? null : new WP_Error( 'stackin_invalid_neighborhood', FieldRules::invalid_neighborhood() );
-	}
-
-	/**
-	 * Fields as WooCommerce takes them. The CPF or CNPJ is checked with the country of the order, so it is not required here.
+	 * Fields as WooCommerce takes them. They carry no check of their own, which would not know the country of the buyer: check() has it.
 	 *
 	 * @return list<array<string, mixed>>
 	 */
@@ -148,7 +122,6 @@ final class BlockCheckout {
 			'show_in_order_confirmation' => false,
 			'attributes'                 => array( 'maxLength' => 20 ),
 			'sanitize_callback'          => array( self::class, 'clean_tax_id' ),
-			'validate_callback'          => array( self::class, 'validate_tax_id' ),
 		);
 
 		if ( FieldRules::requires_tax_id() ) {
@@ -171,7 +144,6 @@ final class BlockCheckout {
 				'location'                   => 'contact',
 				'show_in_order_confirmation' => false,
 				'attributes'                 => array( 'maxLength' => 20 ),
-				'validate_callback'          => array( self::class, 'validate_state_registration' ),
 			),
 			array(
 				'id'         => OwnFields::NUMBER,
@@ -180,11 +152,10 @@ final class BlockCheckout {
 				'attributes' => array( 'maxLength' => 60 ),
 			),
 			array(
-				'id'                => OwnFields::NEIGHBORHOOD,
-				'label'             => __( 'Neighborhood', 'stackin-nfe-for-woocommerce' ),
-				'location'          => 'address',
-				'attributes'        => array( 'maxLength' => 60 ),
-				'validate_callback' => array( self::class, 'validate_neighborhood' ),
+				'id'         => OwnFields::NEIGHBORHOOD,
+				'label'      => __( 'Neighborhood', 'stackin-nfe-for-woocommerce' ),
+				'location'   => 'address',
+				'attributes' => array( 'maxLength' => 60 ),
 			),
 		);
 	}

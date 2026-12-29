@@ -241,6 +241,14 @@ final class SettingsTab {
 			$failure = $error->getMessage();
 		}
 
+		if ( ! FieldRules::has_a_checkout() ) {
+			self::hide_save_button();
+			$this->render_connection( $connection, $readiness, $failure );
+
+			return;
+		}
+
+		echo '<button type="submit" name="save" value="1" class="screen-reader-text" tabindex="-1" aria-hidden="true"></button>';
 		$this->render_connection( $connection, $readiness, $failure );
 		woocommerce_admin_fields( self::checkout_settings() );
 	}
@@ -251,7 +259,7 @@ final class SettingsTab {
 	public function save(): void {
 		$this->require_capability();
 
-		if ( null !== $this->store->get() ) {
+		if ( null !== $this->store->get() && FieldRules::has_a_checkout() ) {
 			woocommerce_update_options( self::checkout_settings() );
 		}
 	}
@@ -270,6 +278,13 @@ final class SettingsTab {
 			esc_url( self::url() ),
 			esc_html__( 'Connect again', 'stackin-nfe-for-woocommerce' )
 		);
+	}
+
+	/**
+	 * Hides the save button of WooCommerce where there is nothing to save.
+	 */
+	private static function hide_save_button(): void {
+		$GLOBALS['hide_save_button'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
 	}
 
 	/**
@@ -307,7 +322,7 @@ final class SettingsTab {
 	 * Shows how to connect.
 	 */
 	private function render_disconnected(): void {
-		$GLOBALS['hide_save_button'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+		self::hide_save_button();
 
 		$uses_key = '' !== $this->store->api_key();
 		$why      = match ( $this->store->status() ) {

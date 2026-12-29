@@ -258,7 +258,9 @@ final class SettingsTabTest extends WP_UnitTestCase {
 		$kit->connect();
 		$kit->stackin->will_answer( 200, ConnectionKit::readiness() );
 
-		$this->assertStringContainsString( FieldRules::REQUIRE_OPTION, get_echo( array( $tab, 'render' ) ) );
+		$html = get_echo( array( $tab, 'render' ) );
+		$this->assertStringContainsString( FieldRules::REQUIRE_OPTION, $html );
+		$this->assertLessThan( strpos( $html, 'formaction' ), strpos( $html, 'name="save"' ), 'The Enter key has to save, not to press the first action of the connection.' );
 		$this->assertArrayNotHasKey( 'hide_save_button', $GLOBALS );
 	}
 

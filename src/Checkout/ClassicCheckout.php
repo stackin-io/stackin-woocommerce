@@ -45,6 +45,7 @@ final class ClassicCheckout {
 	 */
 	public function register(): void {
 		add_filter( 'woocommerce_checkout_fields', array( $this, 'add_fields' ) );
+		add_filter( 'woocommerce_get_script_data', array( $this, 'follow_the_country' ), 10, 2 );
 		add_action( 'woocommerce_after_checkout_validation', array( $this, 'validate' ), 10, 2 );
 		add_action( 'woocommerce_checkout_create_order', array( $this, 'store_in_order' ), 10, 2 );
 		add_action( 'woocommerce_checkout_update_customer', array( $this, 'store_in_customer' ), 10, 2 );
@@ -117,6 +118,38 @@ final class ClassicCheckout {
 	}
 
 	/**
+	 * Tells the address script of WooCommerce which fields become required or optional when the buyer changes the country.
+	 *
+	 * @param mixed  $params Data of the script.
+	 * @param string $handle Name of the script.
+	 */
+	public function follow_the_country( mixed $params, string $handle ): mixed {
+		if ( 'wc-address-i18n' !== $handle || ! is_array( $params ) || ! $this->rules->apply_to_classic() ) {
+			return $params;
+		}
+
+		$locale    = json_decode( (string) ( $params['locale'] ?? '' ), true );
+		$selectors = json_decode( (string) ( $params['locale_fields'] ?? '' ), true );
+
+		if ( ! is_array( $locale ) || ! is_array( $selectors ) ) {
+			return $params;
+		}
+
+		$locale[ FieldRules::BRAZIL ]['stackin_tax_id']['required']       = FieldRules::requires_tax_id();
+		$locale[ FieldRules::BRAZIL ]['stackin_number']['required']       = true;
+		$locale[ FieldRules::BRAZIL ]['stackin_neighborhood']['required'] = true;
+
+		$selectors['stackin_tax_id']       = '#stackin_tax_id_field';
+		$selectors['stackin_number']       = '#stackin_billing_number_field, #stackin_shipping_number_field';
+		$selectors['stackin_neighborhood'] = '#stackin_billing_neighborhood_field, #stackin_shipping_neighborhood_field';
+
+		$params['locale']        = wp_json_encode( $locale, JSON_HEX_TAG );
+		$params['locale_fields'] = wp_json_encode( $selectors, JSON_HEX_TAG );
+
+		return $params;
+	}
+
+	/**
 	 * Checks what the buyer typed. WooCommerce already refuses an empty field that is required.
 	 *
 	 * @param array<string, mixed> $data   Posted fields.
@@ -142,9 +175,7 @@ final class ClassicCheckout {
 		}
 
 		foreach ( array( 'billing', 'shipping' ) as $group ) {
-			$neighborhood = self::text( $data, "stackin_{$group}_neighborhood" );
-
-			if ( '' !== $neighborhood && '' === BuyerData::neighborhood( $neighborhood ) ) {
+			if ( FieldRules::refuses_neighborhood( self::text( $data, "stackin_{$group}_neighborhood" ), self::text( $data, "{$group}_country" ) ) ) {
 				$errors->add( "stackin_{$group}_neighborhood_validation", FieldRules::invalid_neighborhood(), array( 'id' => "stackin_{$group}_neighborhood" ) );
 			}
 		}

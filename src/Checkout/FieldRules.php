@@ -42,7 +42,14 @@ final class FieldRules {
 	 * Whether WooCommerce gets the additional fields. Brazilian Market has no fields in the block checkout, so there it does not matter.
 	 */
 	public function apply_to_blocks(): bool {
-		return null !== $this->store->get() && ( ! BrazilianMarket::is_active() || CartCheckoutUtils::is_checkout_block_default() );
+		return null !== $this->store->get() && self::has_a_checkout();
+	}
+
+	/**
+	 * Whether some checkout of the store takes the fields. Next to Brazilian Market only the block checkout does.
+	 */
+	public static function has_a_checkout(): bool {
+		return ! BrazilianMarket::is_active() || CartCheckoutUtils::is_checkout_block_default();
 	}
 
 	/**
@@ -77,6 +84,16 @@ final class FieldRules {
 		}
 
 		return $errors;
+	}
+
+	/**
+	 * Whether an NF-e would refuse the neighborhood of an address in Brazil.
+	 *
+	 * @param string $neighborhood What the buyer typed.
+	 * @param string $country      Country of the address.
+	 */
+	public static function refuses_neighborhood( string $neighborhood, string $country ): bool {
+		return self::BRAZIL === $country && '' !== $neighborhood && '' === BuyerData::neighborhood( $neighborhood );
 	}
 
 	/**

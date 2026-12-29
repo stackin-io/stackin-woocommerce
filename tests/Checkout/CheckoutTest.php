@@ -154,6 +154,59 @@ final class CheckoutTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * What a buyer abroad types in the fields does not stop the order.
+	 */
+	public function test_checks_nothing_of_a_buyer_abroad(): void {
+		$response = $this->place_block_order(
+			array(
+				OwnFields::TAX_ID             => '123456789',
+				OwnFields::STATE_REGISTRATION => 'abc',
+			),
+			array(
+				'country'               => 'PT',
+				'state'                 => '',
+				'postcode'              => '1000-001',
+				OwnFields::NEIGHBORHOOD => '-',
+			)
+		);
+		$this->assertSame( 200, $response->get_status(), (string) wp_json_encode( $response->get_data() ) );
+
+		[ $errors ] = $this->post_classic_form(
+			array(
+				'billing_country'              => 'PT',
+				'billing_state'                => '',
+				'billing_postcode'             => '1000-001',
+				'stackin_tax_id'               => '123456789',
+				'stackin_state_registration'   => 'abc',
+				'stackin_billing_neighborhood' => '-',
+			)
+		);
+		$this->assertSame( array(), $errors->get_error_messages() );
+	}
+
+	/**
+	 * The script of the classic checkout gets a selector and the rule of Brazil for each field that depends on the country.
+	 */
+	public function test_follows_the_country_in_the_classic_checkout(): void {
+		$params = array(
+			'locale'        => wp_json_encode( WC()->countries->get_country_locale() ),
+			'locale_fields' => wp_json_encode( WC()->countries->get_country_locale_field_selectors() ),
+		);
+
+		$this->assertSame( $params, apply_filters( 'woocommerce_get_script_data', $params, 'wc-checkout' ) );
+
+		$changed   = apply_filters( 'woocommerce_get_script_data', $params, 'wc-address-i18n' );
+		$locale    = json_decode( $changed['locale'], true );
+		$selectors = json_decode( $changed['locale_fields'], true );
+
+		foreach ( array( 'stackin_tax_id', 'stackin_number', 'stackin_neighborhood' ) as $key ) {
+			$this->assertArrayHasKey( $key, $selectors );
+			$this->assertTrue( $locale['BR'][ $key ]['required'] );
+			$this->assertArrayNotHasKey( $key, $locale['default'] );
+		}
+	}
+
+	/**
 	 * An order of the classic checkout keeps the same fields in the same place, also in the account of the buyer.
 	 */
 	public function test_stores_the_fields_of_the_classic_checkout(): void {
@@ -282,6 +335,7 @@ final class CheckoutTest extends WP_UnitTestCase {
 		);
 		update_option( 'woocommerce_checkout_page_id', $page );
 		$this->assertFalse( $rules->apply_to_blocks() );
+		$this->assertFalse( FieldRules::has_a_checkout() );
 
 		wp_update_post(
 			array(
