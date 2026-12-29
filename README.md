@@ -149,7 +149,7 @@ These cases stay out of the first version that issues:
 
 ## Release
 
-There is no published release yet. To cut one:
+The newest release is the one the download link serves. To cut one:
 
 1. In a pull request to `develop`, set the same version in the plugin header and in the `Stable tag` of `readme.txt`, and move the `Unreleased` entries of [CHANGELOG.md](CHANGELOG.md) and the changelog of `readme.txt` under it.
 2. Promote `develop` to `master` with a pull request.
