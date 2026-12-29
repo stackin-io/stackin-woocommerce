@@ -1,0 +1,248 @@
+<?php
+/**
+ * Settings tab.
+ *
+ * @package Stackin\WooCommerce\Tests
+ */
+
+declare( strict_types=1 );
+
+namespace Stackin\WooCommerce\Tests\Admin;
+
+use RuntimeException;
+use Stackin\WooCommerce\Admin\SettingsTab;
+use Stackin\WooCommerce\Tests\Support\ConnectionKit;
+use WP_UnitTestCase;
+use WPDieException;
+
+/**
+ * Covers SettingsTab.
+ */
+final class SettingsTabTest extends WP_UnitTestCase {
+
+	/**
+	 * Turns each redirect into an exception that carries its address.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+
+		add_filter(
+			'wp_redirect',
+			static function ( string $location ): string {
+				if ( '' !== $location ) {
+					throw new RuntimeException( $location );
+				}
+
+				return $location;
+			}
+		);
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+	}
+
+	/**
+	 * Clears the request of the test.
+	 */
+	public function tear_down(): void {
+		$_GET     = array();
+		$_REQUEST = array();
+		parent::tear_down();
+	}
+
+	/**
+	 * WooCommerce lists the tab and its screen renders without a connection or a request.
+	 */
+	public function test_offers_the_connection(): void {
+		$kit = new ConnectionKit();
+		$tab = $this->tab( $kit );
+
+		$this->assertArrayHasKey( 'stackin', $tab->add_tab( array() ) );
+
+		$html = get_echo( array( $tab, 'render' ) );
+		$this->assertStringContainsString( 'action=stackin_connect&', html_entity_decode( $html ) );
+		$this->assertStringNotContainsString( 'stackin_connect_key', $html );
+		$this->assertSame( array(), $kit->oauth->requests );
+		$this->assertSame( array(), $kit->stackin->requests() );
+	}
+
+	/**
+	 * A key in wp-config.php replaces the OAuth button and is never printed.
+	 */
+	public function test_offers_the_key_of_wp_config(): void {
+		$html = get_echo( array( $this->tab( new ConnectionKit( 'key-secret' ) ), 'render' ) );
+
+		$this->assertStringContainsString( 'stackin_connect_key', $html );
+		$this->assertStringNotContainsString( 'key-secret', $html );
+	}
+
+	/**
+	 * A connected store shows its company, environment and readiness, and no token.
+	 */
+	public function test_shows_the_company(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		$kit->stackin->will_answer( 200, ConnectionKit::readiness() );
+
+		$html = get_echo( array( $this->tab( $kit ), 'render' ) );
+
+		$this->assertStringContainsString( 'Loja Teste LTDA', $html );
+		$this->assertStringContainsString( '11.222.333/0001-81', $html );
+		$this->assertStringContainsString( 'Homologation', $html );
+		$this->assertStringContainsString( 'ready to issue NF-e', $html );
+		$this->assertStringContainsString( 'May 10, 2027', $html );
+		$this->assertStringNotContainsString( 'tax regime', $html );
+		$this->assertStringNotContainsString( 'access-1', $html );
+		$this->assertStringNotContainsString( 'refresh-1', $html );
+	}
+
+	/**
+	 * The NF-e blockers and an unsupported tax regime are shown, even when the company can issue NFS-e.
+	 */
+	public function test_shows_what_blocks_the_company(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		$kit->stackin->will_answer(
+			200,
+			ConnectionKit::readiness(
+				array(
+					'by_document_type' => array(
+						'nfe' => array(
+							'ready'   => false,
+							'missing' => array(
+								array( 'code' => 'state_registration' ),
+								array(
+									'code'   => 'address',
+									'fields' => array( 'zip_code' ),
+								),
+							),
+						),
+					),
+					'fix_url'          => 'https://app.stackin.io/company',
+					'tax_regime'       => '3',
+				)
+			)
+		);
+
+		$html = get_echo( array( $this->tab( $kit ), 'render' ) );
+
+		$this->assertStringContainsString( 'state registration (IE)', $html );
+		$this->assertStringContainsString( 'company address (zip_code)', $html );
+		$this->assertStringContainsString( 'https://app.stackin.io/company', $html );
+		$this->assertStringContainsString( 'does not support the tax regime', $html );
+	}
+
+	/**
+	 * A revoked connection asks for a new one, on the tab and in a notice.
+	 */
+	public function test_asks_to_connect_again_when_revoked(): void {
+		$kit = new ConnectionKit();
+		$kit->connect( -10 );
+		$kit->stackin->will_answer( 400, array( 'detail' => array( 'error' => 'invalid_grant' ) ) );
+		$tab = $this->tab( $kit );
+
+		$this->assertStringContainsString( 'it was revoked or it expired', get_echo( array( $tab, 'render' ) ) );
+		$this->assertStringContainsString( 'Connect again', get_echo( array( $tab, 'render_lost_notice' ) ) );
+	}
+
+	/**
+	 * The button leads to the consent page of Stackin.
+	 */
+	public function test_redirects_to_stackin(): void {
+		$kit = new ConnectionKit();
+		add_filter( 'admin_url', static fn ( string $url ): string => (string) preg_replace( '#^http://[^/]+#', 'https://loja.example', $url ) );
+		$_REQUEST['stackin_nonce'] = wp_create_nonce( SettingsTab::CONNECT );
+
+		$this->assertStringStartsWith( 'https://api.stackin.io/oauth/authorize?', $this->redirect_of( array( $this->tab( $kit ), 'handle_connect' ) ) );
+	}
+
+	/**
+	 * A forged callback goes back to the tab, which says so once.
+	 */
+	public function test_reports_a_forged_callback(): void {
+		$kit  = new ConnectionKit();
+		$tab  = $this->tab( $kit );
+		$_GET = array(
+			'state' => array( 'x' ),
+			'iss'   => 'https://api.stackin.io',
+			'code'  => 'the-code',
+		);
+
+		$this->assertSame( SettingsTab::url(), $this->redirect_of( array( $tab, 'handle_callback' ) ) );
+		$this->assertStringContainsString( 'does not belong to a connection you started', get_echo( array( $tab, 'render' ) ) );
+		$this->assertStringNotContainsString( 'does not belong', get_echo( array( $tab, 'render' ) ) );
+	}
+
+	/**
+	 * Every handler refuses a user who cannot manage WooCommerce.
+	 *
+	 * @dataProvider handlers
+	 *
+	 * @param string $handler Method of the tab.
+	 * @param string $action  Action of the nonce.
+	 */
+	public function test_refuses_other_users( string $handler, string $action ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
+		$_REQUEST['stackin_nonce'] = wp_create_nonce( $action );
+
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( 'You cannot manage the connection' );
+		$this->tab( new ConnectionKit() )->$handler();
+	}
+
+	/**
+	 * Every button refuses a request without its nonce.
+	 *
+	 * @dataProvider handlers
+	 *
+	 * @param string $handler Method of the tab.
+	 */
+	public function test_refuses_a_request_without_nonce( string $handler ): void {
+		if ( 'handle_callback' === $handler ) {
+			$this->assertSame( SettingsTab::url(), $this->redirect_of( array( $this->tab( new ConnectionKit() ), $handler ) ) );
+
+			return;
+		}
+
+		$this->expectException( WPDieException::class );
+		$this->tab( new ConnectionKit() )->$handler();
+	}
+
+	/**
+	 * Handlers of admin-post.php.
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function handlers(): array {
+		return array(
+			'connect'     => array( 'handle_connect', SettingsTab::CONNECT ),
+			'connect key' => array( 'handle_connect_key', SettingsTab::CONNECT_KEY ),
+			'disconnect'  => array( 'handle_disconnect', SettingsTab::DISCONNECT ),
+			'same store'  => array( 'handle_same_store', SettingsTab::SAME_STORE ),
+			'callback'    => array( 'handle_callback', '' ),
+		);
+	}
+
+	/**
+	 * The tab over the fake transports.
+	 *
+	 * @param ConnectionKit $kit Connection classes.
+	 */
+	private function tab( ConnectionKit $kit ): SettingsTab {
+		return new SettingsTab( $kit->store, $kit->authorization, $kit->api );
+	}
+
+	/**
+	 * Address a handler redirects to.
+	 *
+	 * @param callable(): mixed $handler Handler to run.
+	 */
+	private function redirect_of( callable $handler ): string {
+		try {
+			$handler();
+		} catch ( RuntimeException $redirect ) {
+			return $redirect->getMessage();
+		}
+
+		return '';
+	}
+}

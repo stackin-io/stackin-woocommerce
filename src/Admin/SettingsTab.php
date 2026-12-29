@@ -1,0 +1,487 @@
+<?php
+/**
+ * Settings tab of the plugin.
+ *
+ * @package Stackin\WooCommerce
+ */
+
+declare( strict_types=1 );
+
+namespace Stackin\WooCommerce\Admin;
+
+use Exception;
+use Stackin\WooCommerce\Connection\Api;
+use Stackin\WooCommerce\Connection\Authorization;
+use Stackin\WooCommerce\Connection\Connection;
+use Stackin\WooCommerce\Connection\ConnectionError;
+use Stackin\WooCommerce\Connection\ConnectionStore;
+use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Vendor\Stackin\Invoice;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * WooCommerce > Settings > Stackin: connects the store and shows its company.
+ */
+final class SettingsTab {
+
+	public const TAB        = 'stackin';
+	public const CAPABILITY = 'manage_woocommerce';
+
+	public const CONNECT     = 'stackin_connect';
+	public const CONNECT_KEY = 'stackin_connect_key';
+	public const DISCONNECT  = 'stackin_disconnect';
+	public const SAME_STORE  = 'stackin_same_store';
+
+	private const NONCE         = 'stackin_nonce';
+	private const CONNECTED     = 'connected';
+	private const DISCONNECTED  = 'disconnected';
+	private const NOT_REVOKED   = 'not_revoked';
+	private const SIMPLES       = array( '1', '2', '4' );
+	private const NOTICE_PREFIX = 'stackin_notice_';
+
+	/**
+	 * Takes its collaborators.
+	 *
+	 * @param ConnectionStore $store         Storage of the connection.
+	 * @param Authorization   $authorization Connects and disconnects the store.
+	 * @param Api             $api           Calls to the API.
+	 */
+	public function __construct(
+		private readonly ConnectionStore $store,
+		private readonly Authorization $authorization,
+		private readonly Api $api
+	) {}
+
+	/**
+	 * Adds the hooks.
+	 */
+	public function register(): void {
+		add_filter( 'woocommerce_settings_tabs_array', array( $this, 'add_tab' ), 60 );
+		add_action( 'woocommerce_settings_' . self::TAB, array( $this, 'render' ) );
+		add_action( 'admin_notices', array( $this, 'render_lost_notice' ) );
+		add_action( 'admin_post_' . self::CONNECT, array( $this, 'handle_connect' ) );
+		add_action( 'admin_post_' . self::CONNECT_KEY, array( $this, 'handle_connect_key' ) );
+		add_action( 'admin_post_' . self::DISCONNECT, array( $this, 'handle_disconnect' ) );
+		add_action( 'admin_post_' . self::SAME_STORE, array( $this, 'handle_same_store' ) );
+		add_action( 'admin_post_' . Authorization::CALLBACK_ACTION, array( $this, 'handle_callback' ) );
+	}
+
+	/**
+	 * Adds the tab to the WooCommerce settings.
+	 *
+	 * @param array<string, string> $tabs Tab labels by id.
+	 * @return array<string, string>
+	 */
+	public function add_tab( array $tabs ): array {
+		$tabs[ self::TAB ] = __( 'Stackin', 'stackin-nfe-for-woocommerce' );
+
+		return $tabs;
+	}
+
+	/**
+	 * Address of the tab.
+	 */
+	public static function url(): string {
+		return admin_url( 'admin.php?page=wc-settings&tab=' . self::TAB );
+	}
+
+	/**
+	 * Sends the merchant to the consent page.
+	 */
+	public function handle_connect(): void {
+		$this->authorize( self::CONNECT );
+
+		try {
+			$url = $this->authorization->begin( get_current_user_id() );
+		} catch ( ConnectionError $error ) {
+			$this->leave( $error->reason, $error->detail );
+		}
+
+		add_filter(
+			'allowed_redirect_hosts',
+			static fn ( array $hosts ): array => array_merge( $hosts, array( (string) wp_parse_url( OAuthServer::URL, PHP_URL_HOST ) ) )
+		);
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	/**
+	 * Receives the merchant back. The state replaces the nonce: only this user's own request has it.
+	 */
+	public function handle_callback(): void {
+		$this->require_capability();
+
+		$query = array();
+
+		foreach ( array( 'state', 'iss', 'code', 'error' ) as $field ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$query[ $field ] = isset( $_GET[ $field ] ) ? sanitize_text_field( wp_unslash( $_GET[ $field ] ) ) : '';
+		}
+
+		$this->finish( fn (): Connection => $this->authorization->complete( get_current_user_id(), $query ) );
+	}
+
+	/**
+	 * Connects with the API key of wp-config.php.
+	 */
+	public function handle_connect_key(): void {
+		$this->authorize( self::CONNECT_KEY );
+		$this->finish( fn (): Connection => $this->authorization->connect_with_key() );
+	}
+
+	/**
+	 * Disconnects the store.
+	 */
+	public function handle_disconnect(): void {
+		$this->authorize( self::DISCONNECT );
+
+		try {
+			$is_revoked = $this->authorization->disconnect();
+		} catch ( ConnectionError $error ) {
+			$this->leave( $error->reason );
+		}
+
+		$this->leave( $is_revoked ? self::DISCONNECTED : self::NOT_REVOKED );
+	}
+
+	/**
+	 * Keeps the connection after the merchant says that only the address of the store changed.
+	 */
+	public function handle_same_store(): void {
+		$this->authorize( self::SAME_STORE );
+		$this->finish( fn (): Connection => $this->authorization->confirm_site() );
+	}
+
+	/**
+	 * Shows the tab.
+	 */
+	public function render(): void {
+		$GLOBALS['hide_save_button'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+
+		$this->render_notice();
+
+		echo '<h2>' . esc_html__( 'Connection to Stackin', 'stackin-nfe-for-woocommerce' ) . '</h2>';
+
+		$connection = $this->store->get();
+
+		if ( null === $connection ) {
+			$this->render_disconnected();
+
+			return;
+		}
+
+		$readiness = null;
+		$failure   = '';
+
+		try {
+			$readiness = $this->api->call( Invoice::class, static fn ( Invoice $client ): array => $client->readiness() );
+		} catch ( ConnectionError ) {
+			$this->render_disconnected();
+
+			return;
+		} catch ( Exception $error ) {
+			$failure = $error->getMessage();
+		}
+
+		$this->render_connection( $connection, $readiness, $failure );
+	}
+
+	/**
+	 * Warns on every admin screen that the store has to connect again.
+	 */
+	public function render_lost_notice(): void {
+		if ( ! current_user_can( self::CAPABILITY ) || ! in_array( $this->store->status(), array( ConnectionStore::REVOKED, ConnectionStore::UNREADABLE, ConnectionStore::OTHER_SITE ), true ) ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-error"><p>%s <a href="%s">%s</a></p></div>',
+			esc_html__( 'This store is not connected to Stackin any more.', 'stackin-nfe-for-woocommerce' ),
+			esc_url( self::url() ),
+			esc_html__( 'Connect again', 'stackin-nfe-for-woocommerce' )
+		);
+	}
+
+	/**
+	 * Shows how to connect.
+	 */
+	private function render_disconnected(): void {
+		$uses_key = '' !== $this->store->api_key();
+		$why      = match ( $this->store->status() ) {
+			ConnectionStore::REVOKED    => __( 'Stackin refused the saved connection: it was revoked or it expired. Connect again.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionStore::UNREADABLE => __( 'The saved connection cannot be read, because the security keys of wp-config.php changed. Connect again.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionStore::OTHER_KEY  => __( 'The saved connection does not belong to the STACKIN_API_KEY of wp-config.php. Connect again to use this key.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionStore::OTHER_SITE => __( 'The address of this site is not the one that connected to Stackin, so the plugin sends nothing.', 'stackin-nfe-for-woocommerce' ),
+			default                     => '',
+		};
+
+		if ( '' !== $why ) {
+			printf( '<p><strong>%s</strong></p>', esc_html( $why ) );
+		}
+
+		if ( ConnectionStore::OTHER_SITE === $this->store->status() ) {
+			printf( '<p>%s</p>', esc_html__( 'If this is the same store and only its address changed, keep the connection. If this is a copy, such as a staging site, connect it separately: the original store stays connected.', 'stackin-nfe-for-woocommerce' ) );
+			$this->render_button( self::SAME_STORE, __( 'It is the same store', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
+		}
+
+		if ( $uses_key ) {
+			printf( '<p>%s</p>', esc_html__( 'wp-config.php defines STACKIN_API_KEY. The store connects to the company and the environment of that key.', 'stackin-nfe-for-woocommerce' ) );
+			$this->render_button( self::CONNECT_KEY, __( 'Connect with the API key', 'stackin-nfe-for-woocommerce' ), 'button-primary' );
+		} else {
+			printf( '<p>%s</p>', esc_html__( 'You approve the connection on a Stackin page, where you choose one company and the environment. The plugin sends nothing to Stackin before you click.', 'stackin-nfe-for-woocommerce' ) );
+			$this->render_button( self::CONNECT, __( 'Connect with Stackin', 'stackin-nfe-for-woocommerce' ), 'button-primary' );
+		}
+
+		printf(
+			'<p class="description"><a href="%s" target="_blank" rel="noopener">%s</a> | <a href="%s" target="_blank" rel="noopener">%s</a></p>',
+			esc_url( 'https://app.stackin.io/terms' ),
+			esc_html__( 'Stackin terms of use', 'stackin-nfe-for-woocommerce' ),
+			esc_url( 'https://app.stackin.io/privacy' ),
+			esc_html__( 'Stackin privacy policy', 'stackin-nfe-for-woocommerce' )
+		);
+	}
+
+	/**
+	 * Shows the company, the environment and what the company still needs.
+	 *
+	 * @param Connection                   $connection Connection in force.
+	 * @param array<array-key, mixed>|null $readiness  Answer of GET /company, null when it failed.
+	 * @param string                       $failure    Why it failed.
+	 */
+	private function render_connection( Connection $connection, ?array $readiness, string $failure ): void {
+		$rows = array(
+			__( 'Company', 'stackin-nfe-for-woocommerce' ) => $connection->company_name,
+			__( 'CNPJ', 'stackin-nfe-for-woocommerce' )    => self::format_cnpj( $connection->tax_id ),
+			__( 'Environment', 'stackin-nfe-for-woocommerce' ) => Connection::PRODUCTION === $connection->environment
+				? __( 'Production', 'stackin-nfe-for-woocommerce' )
+				: __( 'Homologation (tests, no fiscal value)', 'stackin-nfe-for-woocommerce' ),
+			__( 'Credential', 'stackin-nfe-for-woocommerce' ) => $connection->uses_key()
+				? __( 'STACKIN_API_KEY of wp-config.php', 'stackin-nfe-for-woocommerce' )
+				: __( 'Approved on Stackin', 'stackin-nfe-for-woocommerce' ),
+		);
+
+		echo '<table class="form-table"><tbody>';
+
+		foreach ( $rows as $label => $value ) {
+			printf( '<tr><th scope="row">%s</th><td>%s</td></tr>', esc_html( $label ), esc_html( $value ) );
+		}
+
+		printf( '<tr><th scope="row">%s</th><td>', esc_html__( 'NF-e', 'stackin-nfe-for-woocommerce' ) );
+
+		if ( null === $readiness ) {
+			printf(
+				/* translators: %s: error message. */
+				esc_html__( 'Stackin did not say whether the company is ready: %s', 'stackin-nfe-for-woocommerce' ),
+				esc_html( $failure )
+			);
+		} else {
+			$this->render_readiness( $readiness );
+		}
+
+		echo '</td></tr></tbody></table>';
+
+		$this->render_button( self::DISCONNECT, __( 'Disconnect', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
+	}
+
+	/**
+	 * Shows whether the company can issue an NF-e and what blocks it.
+	 *
+	 * @param array<array-key, mixed> $readiness Answer of GET /company.
+	 */
+	private function render_readiness( array $readiness ): void {
+		$nfe     = is_array( $readiness['by_document_type']['nfe'] ?? null ) ? $readiness['by_document_type']['nfe'] : array();
+		$missing = is_array( $nfe['missing'] ?? null ) ? $nfe['missing'] : array();
+		$fix_url = $readiness['fix_url'] ?? null;
+
+		if ( true === ( $nfe['ready'] ?? null ) ) {
+			printf( '<p>%s</p>', esc_html__( 'The company is ready to issue NF-e.', 'stackin-nfe-for-woocommerce' ) );
+		} else {
+			printf( '<p>%s</p><ul class="ul-disc">', esc_html__( 'The company cannot issue NF-e yet. Missing at Stackin:', 'stackin-nfe-for-woocommerce' ) );
+
+			foreach ( $missing as $issue ) {
+				printf( '<li>%s</li>', esc_html( self::describe_issue( is_array( $issue ) ? $issue : array() ) ) );
+			}
+
+			echo '</ul>';
+
+			if ( is_string( $fix_url ) && '' !== $fix_url ) {
+				printf(
+					'<p><a href="%s" target="_blank" rel="noopener">%s</a></p>',
+					esc_url( $fix_url ),
+					esc_html__( 'Fix it at Stackin', 'stackin-nfe-for-woocommerce' )
+				);
+			}
+		}
+
+		$expires_at = strtotime( (string) ( $readiness['certificate_expires_at'] ?? '' ) );
+
+		if ( false !== $expires_at ) {
+			printf(
+				'<p>%s</p>',
+				esc_html(
+					sprintf(
+						/* translators: %s: date. */
+						__( 'Certificate valid until %s.', 'stackin-nfe-for-woocommerce' ),
+						wp_date( (string) get_option( 'date_format' ), $expires_at )
+					)
+				)
+			);
+		}
+
+		$tax_regime = (string) ( $readiness['tax_regime'] ?? '' );
+
+		if ( '' === $tax_regime ) {
+			printf( '<p><strong>%s</strong></p>', esc_html__( 'The tax regime of the company is not set at Stackin. This plugin supports only the Simples Nacional and the MEI.', 'stackin-nfe-for-woocommerce' ) );
+		} elseif ( ! in_array( $tax_regime, self::SIMPLES, true ) ) {
+			printf(
+				'<p><strong>%s</strong></p>',
+				esc_html__( 'This plugin does not support the tax regime of this company: only the Simples Nacional and the MEI are supported.', 'stackin-nfe-for-woocommerce' )
+			);
+		}
+	}
+
+	/**
+	 * Text of one blocker.
+	 *
+	 * @param array<array-key, mixed> $issue Blocker with its code and fields.
+	 */
+	private static function describe_issue( array $issue ): string {
+		$code   = (string) ( $issue['code'] ?? '' );
+		$fields = is_array( $issue['fields'] ?? null ) ? implode( ', ', array_filter( $issue['fields'], 'is_string' ) ) : '';
+		$text   = match ( $code ) {
+			'certificate'            => __( 'digital certificate', 'stackin-nfe-for-woocommerce' ),
+			'certificate_expired'    => __( 'digital certificate: it has expired', 'stackin-nfe-for-woocommerce' ),
+			'certificate_unreadable' => __( 'digital certificate: it cannot be read', 'stackin-nfe-for-woocommerce' ),
+			'address'                => __( 'company address', 'stackin-nfe-for-woocommerce' ),
+			'state_registration'     => __( 'state registration (IE)', 'stackin-nfe-for-woocommerce' ),
+			'plan'                   => __( 'a plan that allows production', 'stackin-nfe-for-woocommerce' ),
+			default                  => $code,
+		};
+
+		return '' === $fields ? $text : "{$text} ({$fields})";
+	}
+
+	/**
+	 * Shows one button that posts to its own handler from inside the WooCommerce form.
+	 *
+	 * @param string $action Handler of admin-post.php.
+	 * @param string $label  Text of the button.
+	 * @param string $style  CSS class of the button.
+	 */
+	private function render_button( string $action, string $label, string $style ): void {
+		printf(
+			'<p><button type="submit" class="button %s" formnovalidate formaction="%s">%s</button></p>',
+			esc_attr( $style ),
+			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . $action ), $action, self::NONCE ) ),
+			esc_html( $label )
+		);
+	}
+
+	/**
+	 * Shows the result of the last action of this user, once.
+	 */
+	private function render_notice(): void {
+		$notice = get_transient( self::NOTICE_PREFIX . get_current_user_id() );
+
+		if ( ! is_array( $notice ) ) {
+			return;
+		}
+
+		delete_transient( self::NOTICE_PREFIX . get_current_user_id() );
+
+		$is_success = in_array( $notice['code'], array( self::CONNECTED, self::DISCONNECTED ), true );
+		$text       = self::describe_notice( (string) $notice['code'] );
+
+		if ( '' !== $notice['detail'] ) {
+			$text .= ' ' . $notice['detail'];
+		}
+
+		printf( '<div class="notice inline notice-%s"><p>%s</p></div>', $is_success ? 'success' : 'error', esc_html( $text ) );
+	}
+
+	/**
+	 * Text of a result.
+	 *
+	 * @param string $code Result of the action.
+	 */
+	private static function describe_notice( string $code ): string {
+		return match ( $code ) {
+			self::CONNECTED                 => __( 'The store is connected to Stackin.', 'stackin-nfe-for-woocommerce' ),
+			self::DISCONNECTED              => __( 'The store is disconnected from Stackin.', 'stackin-nfe-for-woocommerce' ),
+			self::NOT_REVOKED               => __( 'The store is disconnected, but Stackin did not confirm that it ended the access. Remove this store from the connected apps at app.stackin.io.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::NOT_SAVED      => __( 'The database of the store did not save the change. Try again.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::DENIED         => __( 'The connection was not approved on Stackin.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::INVALID_STATE  => __( 'The answer does not belong to a connection you started, or it took too long. Connect again.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::INSECURE_SITE  => __( 'Stackin only connects a store whose admin address uses HTTPS.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::RATE_LIMITED   => __( 'Stackin received too many connection requests from this server. Try again in one hour.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::UNREACHABLE    => __( 'Stackin did not answer. Try again.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::NO_COMPANY     => __( 'No company was approved. Connect again and choose one company.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::MANY_COMPANIES => __( 'More than one company was approved. Connect again and choose only the company of this store.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::PERMISSIONS    => __( 'A permission the plugin needs was not approved. Connect again and keep all of them.', 'stackin-nfe-for-woocommerce' ),
+			default                         => __( 'Stackin refused the connection.', 'stackin-nfe-for-woocommerce' ),
+		};
+	}
+
+	/**
+	 * Runs a connection and leaves with its result.
+	 *
+	 * @param callable(): Connection $connect Connects the store.
+	 */
+	private function finish( callable $connect ): never {
+		try {
+			$connect();
+		} catch ( ConnectionError $error ) {
+			$this->leave( $error->reason, $error->detail );
+		}
+
+		$this->leave( self::CONNECTED );
+	}
+
+	/**
+	 * Goes back to the tab with a result to show.
+	 *
+	 * @param string $code   Result of the action.
+	 * @param string $detail Text of the API.
+	 */
+	private function leave( string $code, string $detail = '' ): never {
+		set_transient(
+			self::NOTICE_PREFIX . get_current_user_id(),
+			array(
+				'code'   => $code,
+				'detail' => $detail,
+			),
+			MINUTE_IN_SECONDS
+		);
+		wp_safe_redirect( self::url() );
+		exit;
+	}
+
+	/**
+	 * Stops a request without the capability or without the nonce of its button.
+	 *
+	 * @param string $action Handler of admin-post.php.
+	 */
+	private function authorize( string $action ): void {
+		$this->require_capability();
+		check_admin_referer( $action, self::NONCE );
+	}
+
+	/**
+	 * Stops a user who cannot manage WooCommerce.
+	 */
+	private function require_capability(): void {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			wp_die( esc_html__( 'You cannot manage the connection to Stackin.', 'stackin-nfe-for-woocommerce' ), '', array( 'response' => 403 ) );
+		}
+	}
+
+	/**
+	 * CNPJ with its usual punctuation.
+	 *
+	 * @param string $tax_id Fourteen digits or letters.
+	 */
+	private static function format_cnpj( string $tax_id ): string {
+		return (string) preg_replace( '/^(\w{2})(\w{3})(\w{3})(\w{4})(\w{2})$/', '$1.$2.$3/$4-$5', $tax_id );
+	}
+}

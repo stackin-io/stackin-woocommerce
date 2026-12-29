@@ -20,17 +20,35 @@ WordPress plugin that will issue the NF-e (nota fiscal eletronica) of paid WooCo
 
 > **Em portugues:** plugin WordPress que vai emitir a NF-e dos pedidos pagos do WooCommerce pela API da Stackin, sem lidar com certificado digital, XML ou SEFAZ.
 
-**Status: foundation only.** Version 0.1.0 does not issue invoices, adds no screen and sends no data out of the site.
+**Status: connection only.** Version 0.1.0 connects the store to a Stackin company and does not issue invoices.
 
 ## What works today
 
 - The plugin activates on a store that meets the requirements, and shows an administrator what is missing on one that does not.
 - It declares its compatibility with high-performance order storage and with the cart and checkout blocks.
+- **WooCommerce > Settings > Stackin** connects the store to one Stackin company and shows its environment and what it still needs to issue an NF-e. Nothing goes to Stackin before the merchant clicks Connect.
 - It carries the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and Guzzle under its own namespace, so another plugin can load a different Guzzle.
 
 ## Install
 
 There is no published release yet, so the plugin is not on wordpress.org and has no installable download. To try the development version, follow the quick start below, or build the zip with `composer build` and upload `build/stackin-nfe-for-woocommerce.zip` in Plugins, Add New.
+
+## Connection
+
+The merchant approves the connection on a Stackin page (OAuth2 with PKCE) and picks one company and the environment there. The store registers its own OAuth client once and keeps the client id.
+
+- The tokens are stored encrypted with a key derived from the salts of `wp-config.php`. When the salts are defined there, the encryption protects a leaked database dump. It does not protect a site where someone else runs code.
+- Every renewal replaces both tokens. The new pair is saved before it is used, under a database lock that all PHP processes of the store share. A daily Action Scheduler job uses the connection, because a refresh token expires after 30 days without use.
+- To connect with an API key, define it in `wp-config.php`. It takes the place of the button, and the plugin does not store it:
+
+  ```php
+  define( 'STACKIN_API_KEY', '...' );
+  ```
+
+- Disconnecting, or deleting the plugin, revokes the connection at Stackin.
+- The connection belongs to the address of the site. On a copy with another address the plugin sends nothing, and disconnecting it does not touch the original store.
+
+The admin address must use HTTPS; Stackin accepts plain HTTP only on `localhost`.
 
 ## Requirements
 
@@ -66,9 +84,9 @@ composer test
 
 ## Roadmap
 
-Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: connecting the store to Stackin, the signed webhook route, mapping an order to an NF-e, issuing on a paid order, the DANFE in the order screen, cancellation and the wordpress.org submission.
+Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: the signed webhook route, mapping an order to an NF-e, issuing on a paid order, the DANFE in the order screen, cancellation and the wordpress.org submission.
 
-Issuing a homologation NF-e from a local order is not possible until the connection ([#4](https://github.com/stackin-io/stackin-woocommerce/issues/4)), the webhook route ([#6](https://github.com/stackin-io/stackin-woocommerce/issues/6)), the order mapping ([#11](https://github.com/stackin-io/stackin-woocommerce/issues/11)) and the issuing job ([#12](https://github.com/stackin-io/stackin-woocommerce/issues/12)) land. Until then the tests use a fake Stackin and signed webhook deliveries, and never reach the network.
+Issuing a homologation NF-e from a local order is not possible until the webhook route ([#6](https://github.com/stackin-io/stackin-woocommerce/issues/6)), the order mapping ([#11](https://github.com/stackin-io/stackin-woocommerce/issues/11)) and the issuing job ([#12](https://github.com/stackin-io/stackin-woocommerce/issues/12)) land. Until then the tests use a fake Stackin and signed webhook deliveries, and never reach the network.
 
 ### Limits of the planned first version
 

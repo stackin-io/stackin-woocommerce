@@ -10,6 +10,14 @@ declare( strict_types=1 );
 namespace Stackin\WooCommerce;
 
 use Automattic\WooCommerce\Utilities\FeaturesUtil;
+use Stackin\WooCommerce\Admin\SettingsTab;
+use Stackin\WooCommerce\Connection\Api;
+use Stackin\WooCommerce\Connection\Authorization;
+use Stackin\WooCommerce\Connection\Cipher;
+use Stackin\WooCommerce\Connection\ConnectionStore;
+use Stackin\WooCommerce\Connection\DatabaseLock;
+use Stackin\WooCommerce\Connection\KeepAlive;
+use Stackin\WooCommerce\Connection\OAuthServer;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -31,6 +39,7 @@ final class Plugin {
 	public function register(): void {
 		add_action( 'before_woocommerce_init', array( $this, 'declare_compatibility' ) );
 		add_action( 'plugins_loaded', array( $this, 'boot' ) );
+		register_deactivation_hook( $this->file, array( KeepAlive::class, 'unschedule' ) );
 	}
 
 	/**
@@ -46,7 +55,7 @@ final class Plugin {
 	}
 
 	/**
-	 * Loads the bundled libraries, or only a notice when a requirement is unmet.
+	 * Starts the plugin, or only a notice when a requirement is unmet.
 	 */
 	public function boot(): void {
 		if ( array() !== $this->requirements()->unmet() ) {
@@ -56,6 +65,8 @@ final class Plugin {
 		}
 
 		require_once $this->libraries();
+
+		$this->start();
 	}
 
 	/**
@@ -69,6 +80,19 @@ final class Plugin {
 		foreach ( $this->requirements()->messages() as $message ) {
 			printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html( $message ) );
 		}
+	}
+
+	/**
+	 * Builds the parts of the plugin and adds their hooks.
+	 */
+	private function start(): void {
+		$key   = defined( 'STACKIN_API_KEY' ) ? constant( 'STACKIN_API_KEY' ) : '';
+		$store = new ConnectionStore( new Cipher(), is_string( $key ) ? trim( $key ) : '' );
+		$lock  = new DatabaseLock();
+		$api   = new Api( $store, $lock );
+
+		( new SettingsTab( $store, new Authorization( $store, $lock, new OAuthServer(), $api ), $api ) )->register();
+		( new KeepAlive( $store, $api ) )->register();
 	}
 
 	/**

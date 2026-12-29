@@ -11,6 +11,7 @@ parameters:
 		- vendor-prefixed/autoload.php
 	scanFiles:
 		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+		- vendor/php-stubs/woocommerce-stubs/woocommerce-packages-stubs.php
 		- vendor/php-stubs/wordpress-tests-stubs/wordpress-tests-stubs.php
 	scanDirectories:
 		- vendor-prefixed
@@ -18,3 +19,6 @@ parameters:
 		-
 			identifier: if.alwaysFalse
 			path: stackin-nfe-for-woocommerce.php
+		-
+			identifier: if.alwaysTrue
+			path: uninstall.php

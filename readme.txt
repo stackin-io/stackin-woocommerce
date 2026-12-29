@@ -8,15 +8,26 @@ Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Foundation of the Stackin NF-e integration for WooCommerce. This version does not issue invoices yet.
+Connects WooCommerce to a Stackin company. This version does not issue invoices yet.
 
 == Description ==
 
-This is a development version. It declares its requirements and its compatibility with WooCommerce and bundles the Stackin PHP SDK.
+This is a development version. In WooCommerce > Settings > Stackin you connect the store to one Stackin company and see its environment and what it still needs to issue an NF-e.
 
-It does not issue invoices, adds no screen and sends no data out of the site.
+It does not issue invoices.
+
+== External services ==
+
+This plugin connects to Stackin (api.stackin.io and sdk.stackin.io), the service that will issue the invoices of the store.
+
+* When you click Connect, it sends the name of the site and the address of its admin callback, to register the store and ask for your approval.
+* While the store is connected, it sends its credential once a day, when you open the settings tab and when you disconnect or delete the plugin. It reads the company name, CNPJ and environment, and whether the company can issue.
+
+It sends nothing before you click Connect, and no data of your customers.
+
+Service of Stackin: [terms of use](https://app.stackin.io/terms), [privacy policy](https://app.stackin.io/privacy).
 
 == Changelog ==
 
 = 0.1.0 =
-* Development version: plugin foundation.
+* Development version: plugin foundation and connection to Stackin.

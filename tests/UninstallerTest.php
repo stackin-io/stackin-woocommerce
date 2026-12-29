@@ -1,0 +1,52 @@
+<?php
+/**
+ * Removal of the plugin.
+ *
+ * @package Stackin\WooCommerce\Tests
+ */
+
+declare( strict_types=1 );
+
+namespace Stackin\WooCommerce\Tests;
+
+use Stackin\WooCommerce\Connection\Authorization;
+use Stackin\WooCommerce\Connection\ConnectionStore;
+use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Tests\Support\ConnectionKit;
+use Stackin\WooCommerce\Uninstaller;
+use WP_UnitTestCase;
+
+/**
+ * Covers Uninstaller.
+ */
+final class UninstallerTest extends WP_UnitTestCase {
+
+	/**
+	 * The grant is revoked and no option stays.
+	 */
+	public function test_leaves_nothing_behind(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		update_option( Authorization::CLIENT_OPTION, array( 'client_id' => 'stackin-client' ), false );
+
+		( new Uninstaller( new OAuthServer() ) )->run();
+
+		$this->assertSame( array( array( 'token' => 'refresh-1' ) ), $kit->oauth->sent( '/oauth/revoke' ) );
+		$this->assertFalse( get_option( ConnectionStore::OPTION ) );
+		$this->assertFalse( get_option( Authorization::CLIENT_OPTION ) );
+	}
+
+	/**
+	 * Deleting the plugin on a copy does not revoke the connection of the original store.
+	 */
+	public function test_leaves_the_original_store_connected(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		ConnectionKit::move_site( 'https://staging.example' );
+
+		( new Uninstaller( new OAuthServer() ) )->run();
+
+		$this->assertSame( array(), $kit->oauth->requests );
+		$this->assertFalse( get_option( ConnectionStore::OPTION ) );
+	}
+}
