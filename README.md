@@ -121,18 +121,26 @@ These cases stay out of the first version that issues:
 | `src/` | the plugin, namespace `Stackin\WooCommerce` |
 | `vendor-prefixed/` | the SDK and its dependencies, namespace `Stackin\WooCommerce\Vendor` (generated, not committed) |
 | `tests/` | PHPUnit tests; `tests/Support` has the order factory, the fake Stackin and the signed webhooks |
-| `bin/` | build, lint, test and Plugin Check scripts |
+| `bin/` | build, package check, Subversion release, lint, test and Plugin Check scripts |
 | `readme.txt` | the readme that ships in the package |
 
 ## Release
 
-There is no published release and no release pipeline yet ([#21](https://github.com/stackin-io/stackin-woocommerce/issues/21)). To cut one:
+There is no published release yet. To cut one:
 
 1. In a pull request to `develop`, set the same version in the plugin header and in the `Stable tag` of `readme.txt`, and move the `Unreleased` entries of [CHANGELOG.md](CHANGELOG.md) and the changelog of `readme.txt` under it.
 2. Promote `develop` to `master` with a pull request.
-3. Create the release from `master`. It tags the version and publishes nothing.
+3. Create the release from `master`, with a tag of the version, such as `v0.1.0`.
 
-`composer build` writes the installable zip to `build/`.
+The tag starts `.github/workflows/release.yml`: it builds the package, compares its versions with the tag, runs Plugin Check, rehearses the release in a temporary Subversion repository, attaches the zip to the release and publishes the version on wordpress.org.
+
+The last step needs the secret `SVN_PASSWORD` in the environment `wordpress-org` of this repository, the Subversion password of the account `stackinio`. Without it the workflow publishes nothing and says so. The password exists only after the directory approves the plugin; storing it is one command, which asks for the value:
+
+```bash
+gh secret set SVN_PASSWORD --env wordpress-org --repo stackin-io/stackin-woocommerce
+```
+
+`composer publish-dry-run` runs the same steps on your machine without a credential, and sends nothing.
 
 ## Docs and support
 

@@ -21,16 +21,19 @@ composer build
 | `composer phpcbf` | fixes what PHPCS can fix | |
 | `composer phpstan` | static analysis, level 8, with WordPress and WooCommerce stubs | `composer prefix` |
 | `composer check` | lint, phpcs and phpstan | `composer prefix` |
+| `composer build` | writes the package and refuses it when a development file is in it, a needed file is missing or the versions differ | |
+| `composer publish-dry-run` | the same, then rehearses the release in a temporary local Subversion repository | Subversion |
 | `composer plugin-check` | builds the package and runs the wordpress.org Plugin Check on it | Docker |
 
 Each one exits with an error when it finds one. Plugin Check skips `vendor-prefixed/`, its default for bundled libraries.
 
-GitHub Actions runs on every pull request into `develop` and `master`: `composer check` on PHP 8.1 and 8.5, the tests on the latest and the minimum site, each with HPOS and with the posts table, Plugin Check, the Conventional Commits check and the git-flow check. The same commands run locally; `composer test`, `composer test:minimum` and `composer plugin-check` need Docker.
+GitHub Actions runs on every pull request into `develop` and `master`: `composer check` on PHP 8.1 and 8.5, the tests on the latest, the previous and the minimum site, each with HPOS and with the posts table, Plugin Check, the package check with the dry run of the release, the Conventional Commits check and the git-flow check. The same commands run locally; `composer test`, `composer test:minimum` and `composer plugin-check` need Docker.
 
 ## Tests
 
 ```bash
 composer test            # latest WordPress and WooCommerce, PHP 8.5
+composer test:previous   # WordPress 7.1, WooCommerce 11.3, PHP 8.3
 composer test:minimum    # WordPress 6.5, WooCommerce 8.9, PHP 8.1
 ```
 
@@ -44,7 +47,7 @@ No test reaches the network. The support classes are in `tests/Support`:
 | `FakeStackin` | answers the SDK from a queue and records its requests; `will_answer_with()` replays an answer from `tests/fixtures/api` |
 | `SignedWebhook` | a webhook delivery signed the way the API signs it, as a `WP_REST_Request` |
 
-Stop the sites with `npx wp-env stop --config .wp-env.latest.json` and `--config .wp-env.minimum.json`.
+Stop the sites with `npx wp-env stop --config .wp-env.latest.json`, `--config .wp-env.previous.json` and `--config .wp-env.minimum.json`.
 
 ## Flow
 

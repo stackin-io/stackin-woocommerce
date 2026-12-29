@@ -12,6 +12,7 @@
  * License:              GPLv2 or later
  * License URI:          https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:          stackin-nfe-for-woocommerce
+ * Domain Path:          /languages
  * WC requires at least: 8.9
  * WC tested up to:      11.4
  *

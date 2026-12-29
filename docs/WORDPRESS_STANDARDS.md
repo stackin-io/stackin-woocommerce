@@ -28,7 +28,7 @@ From [Developer information](https://wordpress.org/plugins/developers/).
 | Compatible with the GPL v2 or later, with readable source code included or clearly linked | `LICENSE`, the plugin header and `readme.txt` say GPLv2 or later. The package ships the PHP source, and `readme.txt` links this repository |
 | No artificial restriction on built-in functionality: no license gate, paywall, timed trial, usage quota or any other lock on what the code can do | No code locks a feature behind a plan, a quota or a license. A limit of the Stackin service is enforced by the service, reaches the plugin as an answer of the API, and is documented in `readme.txt` as a limit of the external service. The plugin shows that answer and never decides it |
 | Nothing illegal or offensive | See guideline 9 below |
-| Use the Subversion repository of the directory: it hosts plugins, it does not list them | **Open**: [#21](https://github.com/stackin-io/stackin-woocommerce/issues/21) publishes there, after the approval in [#23](https://github.com/stackin-io/stackin-woocommerce/issues/23) |
+| Use the Subversion repository of the directory: it hosts plugins, it does not list them | `.github/workflows/release.yml` publishes there on a version tag, after the approval in [#23](https://github.com/stackin-io/stackin-woocommerce/issues/23) |
 | No external link on the public site, such as "powered by", without explicit permission | The plugin prints nothing on the public site |
 | Follow the detailed guidelines | Next section |
 | `readme.txt` follows the readme standard and passes the validator | See [Readme](#readme) |
@@ -41,7 +41,7 @@ Source of all 18: [Detailed Plugin Guidelines](https://developer.wordpress.org/p
 |---|---|---|
 | 1 | Everything in the package is GPL-compatible, bundled libraries and images included | GPLv2 or later; the bundled libraries are MIT, and `vendor-prefixed/` keeps the `LICENSE` of each |
 | 2 | The developer answers for every file, its license and the terms of the services used | `composer licenses --no-dev`; a new dependency needs a known, compatible license |
-| 3 | The directory holds the current stable version | **Open**: [#21](https://github.com/stackin-io/stackin-woocommerce/issues/21) |
+| 3 | The directory holds the current stable version | `.github/workflows/release.yml` publishes each version tag |
 | 4 | Readable code, with public source and build tools | No minified, encoded or generated file; "Source code" in `readme.txt` |
 | 5 | No trialware: nothing locked until a payment, no access only to a sandbox | See the restrictions above |
 | 6 | A plugin may be the interface of an external service, even a paid one, when the service does something of substance and the readme documents it with its terms | "External services" in `readme.txt`. See [External service](#external-service) |
@@ -52,7 +52,7 @@ Source of all 18: [Detailed Plugin Guidelines](https://developer.wordpress.org/p
 | 11 | Do not hijack the dashboard: few notices, on the plugin's own screen when possible; a site-wide notice can be dismissed or leaves when solved; an error says how to solve it | `src/Plugin.php` shows a notice only while a requirement is unmet, and `src/Admin/SettingsTab.php` only while the store has to connect again. Each one goes only to who can solve it, says what to do and leaves when it is solved |
 | 12 | No spam in the readme: at most 5 tags, no competitor's name, affiliate links disclosed | 5 tags in `readme.txt`, no affiliate link |
 | 13 | Use the libraries WordPress ships instead of bundling them | None is bundled; Guzzle and the PSR packages are not part of WordPress |
-| 14 | Subversion is for releases, not for development; each commit has a useful message | **Open**: [#21](https://github.com/stackin-io/stackin-woocommerce/issues/21) |
+| 14 | Subversion is for releases, not for development; each commit has a useful message | `bin/svn-deploy.sh` makes one commit per release, `Release <version>` |
 | 15 | Each release increments the version | Header, `Stable tag` and changelog change together; "Release" in `README.md` |
 | 16 | The plugin is complete when it is submitted; a name cannot be reserved | **Open**: [#23](https://github.com/stackin-io/stackin-woocommerce/issues/23) waits until the plugin issues invoices |
 | 17 | The slug does not start with the trademark or the name of another project | The name starts with Stackin; "for WooCommerce" only says what it extends |
@@ -82,8 +82,8 @@ Source of all 18: [Detailed Plugin Guidelines](https://developer.wordpress.org/p
 | Scripts and styles are enqueued, only on the pages that use them | [Enqueuing](https://developer.wordpress.org/plugins/javascript/enqueuing/) | **When added** |
 | Hooks the plugin offers are prefixed; a filter returns a value and has no side effect | [Custom Hooks](https://developer.wordpress.org/plugins/hooks/custom-hooks/), [Filters](https://developer.wordpress.org/plugins/hooks/filters/) | **When added** |
 | No table when options or metadata are enough; otherwise `$wpdb->prefix`, `dbDelta` and a version option | [Creating Tables with Plugins](https://developer.wordpress.org/plugins/creating-tables-with-plugins/) | The plugin creates no table |
-| The package has no tests, development tools, hidden files or files nobody uses, and is smaller than 10 MB | [Common issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/), [Plugin Developer FAQ](https://developer.wordpress.org/plugins/wordpress-org/plugin-developer-faq/) | `bin/build.sh` lists what enters; Strauss leaves the documentation of the libraries out |
-| `composer.json` ships with the bundled libraries | [Common issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/) | `bin/build.sh` |
+| The package has no tests, development tools, hidden files or files nobody uses, and is smaller than 10 MB | [Common issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/), [Plugin Developer FAQ](https://developer.wordpress.org/plugins/wordpress-org/plugin-developer-faq/) | `bin/build.sh` lists what enters and `bin/check-package.sh` refuses the rest; `tests/package.sh` proves the refusals |
+| `composer.json` ships with the bundled libraries | [Common issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/) | `bin/package-manifest.php` writes it without the development sections |
 | Bundled libraries are maintained and in a stable version | [Common issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/) | `composer.lock` has stable versions only; `composer audit --locked --no-dev` |
 
 ## Security
@@ -133,6 +133,7 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 
 | Rule | Source | Here |
 |---|---|---|
+| The package has the translation template | [Localization](https://developer.wordpress.org/plugins/internationalization/localization/) | `bin/build.sh` writes `languages/stackin-nfe-for-woocommerce.pot` from the code |
 | The text domain is the slug | [How to Internationalize Your Plugin](https://developer.wordpress.org/plugins/internationalization/how-to-internationalize-your-plugin/) | `Text Domain` of the header; PHPCS `WordPress.WP.I18n` |
 | Text and domain are literal strings; variables enter by placeholder, with a `translators:` comment | [How to Internationalize Your Plugin](https://developer.wordpress.org/plugins/internationalization/how-to-internationalize-your-plugin/) | PHPCS `WordPress.WP.I18n`; `src/Requirements.php` |
 | A translation is input: escape it | [Internationalization Security](https://developer.wordpress.org/plugins/internationalization/security/) | PHPCS `EscapeOutput` |
@@ -172,7 +173,7 @@ Source: [How Your Readme.txt Works](https://developer.wordpress.org/plugins/word
 |---|---|---|
 | The account that submits is the company's, with an e-mail that a person reads | [Plugin Developer FAQ](https://developer.wordpress.org/plugins/wordpress-org/plugin-developer-faq/), [Detailed Plugin Guidelines](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/) | **Open**: [#23](https://github.com/stackin-io/stackin-woocommerce/issues/23) |
 | Icon 128x128 and 256x256, banner 772x250 and 1544x500, screenshots numbered as in the readme. They live in `assets/` of Subversion, not in the package | [How Your Plugin Assets Work](https://developer.wordpress.org/plugins/wordpress-org/plugin-assets/) | **Open**: [#20](https://github.com/stackin-io/stackin-woocommerce/issues/20) |
-| Files go to `trunk`, not to a subfolder; a release is a copy of `trunk` in `tags/`, named with numbers and dots | [Using Subversion](https://developer.wordpress.org/plugins/wordpress-org/how-to-use-subversion/) | **Open**: [#21](https://github.com/stackin-io/stackin-woocommerce/issues/21) |
+| Files go to `trunk`, not to a subfolder; a release is a copy of `trunk` in `tags/`, named with numbers and dots | [Using Subversion](https://developer.wordpress.org/plugins/wordpress-org/how-to-use-subversion/) | `bin/svn-deploy.sh`; `composer publish-dry-run` proves it without a credential |
 | A release can need a confirmation by e-mail | [Release Confirmation](https://developer.wordpress.org/plugins/wordpress-org/release-confirmation-emails/) | **Open**: [#21](https://github.com/stackin-io/stackin-woocommerce/issues/21) |
 
 ## Not used by the plugin

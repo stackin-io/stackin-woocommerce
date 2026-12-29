@@ -5,14 +5,19 @@ slug="stackin-nfe-for-woocommerce"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 target="$root/build/$slug"
 
-rm -rf "$root/build"
-mkdir -p "$target"
+cd "$root"
+rm -rf build
+mkdir -p "$target/languages"
 
-for entry in "$slug.php" uninstall.php readme.txt LICENSE composer.json src vendor-prefixed; do
-	cp -R "$root/$entry" "$target/"
+for entry in "$slug.php" uninstall.php readme.txt LICENSE src vendor-prefixed; do
+	cp -R "$entry" "$target/"
 done
 
-cd "$root/build"
+php bin/package-manifest.php >"$target/composer.json"
+vendor/bin/wp i18n make-pot . "$target/languages/$slug.pot" --slug="$slug" --domain="$slug" --include="$slug.php,src" --quiet
+
+cd build
 zip -qrX "$slug.zip" "$slug"
+bash "$root/bin/check-package.sh"
 
 echo "build/$slug.zip"

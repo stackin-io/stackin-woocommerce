@@ -18,6 +18,7 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpunit/phpunit": "^9.6",
         "szepeviktor/phpstan-wordpress": "^2.0",
+        "wp-cli/i18n-command": "^3.1",
         "wp-coding-standards/wpcs": "^3.4",
         "yoast/phpunit-polyfills": "^4.0"
     },
@@ -52,7 +53,12 @@
             "@prefix",
             "bash bin/build.sh"
         ],
+        "publish-dry-run": [
+            "@build",
+            "bash bin/svn-deploy.sh --dry-run"
+        ],
         "test": "bash bin/test.sh latest",
+        "test:previous": "bash bin/test.sh previous",
         "test:minimum": "bash bin/test.sh minimum",
         "lint": "bash bin/lint.sh",
         "phpcs": "phpcs",
@@ -70,8 +76,10 @@
     },
     "scripts-descriptions": {
         "prefix": "Write the prefixed copy of the runtime dependencies to vendor-prefixed/.",
-        "build": "Prefix the dependencies and write build/stackin-nfe-for-woocommerce and its zip.",
+        "build": "Prefix the dependencies, write build/stackin-nfe-for-woocommerce and its zip, and check what is in it.",
+        "publish-dry-run": "Build the package and rehearse the release in a temporary local Subversion repository (needs Subversion).",
         "test": "Run the tests on the latest WordPress and WooCommerce, in both order storages (needs Docker).",
+        "test:previous": "Run the tests on the WordPress and WooCommerce before the latest ones (needs Docker).",
         "test:minimum": "Run the tests on the oldest supported WordPress, WooCommerce and PHP (needs Docker).",
         "lint": "Check the PHP syntax of every file.",
         "phpcs": "Check the WordPress coding standards.",
