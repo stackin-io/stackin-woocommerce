@@ -25,7 +25,7 @@ composer build
 
 Each one exits with an error when it finds one. Plugin Check skips `vendor-prefixed/`, its default for bundled libraries.
 
-CI runs `composer check` on every pull request. It does not run what needs Docker: run `composer test`, `composer test:minimum` and `composer plugin-check` before opening a pull request, and list the results in it.
+GitHub Actions runs on every pull request into `develop` and `master`: `composer check` on PHP 8.1 and 8.5, the tests on the latest and the minimum site, each with HPOS and with the posts table, Plugin Check, the Conventional Commits check and the git-flow check. The same commands run locally; `composer test`, `composer test:minimum` and `composer plugin-check` need Docker.
 
 ## Tests
 
