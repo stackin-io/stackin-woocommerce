@@ -25,7 +25,7 @@ composer build
 
 Each one exits with an error when it finds one. Plugin Check skips `vendor-prefixed/`, its default for bundled libraries.
 
-This repository has no CI yet. Run `composer check`, `composer test`, `composer test:minimum` and `composer plugin-check` before opening a pull request, and list the results in it.
+Jenkins runs `composer check` on every pull request. It does not run what needs Docker: run `composer test`, `composer test:minimum` and `composer plugin-check` before opening a pull request, and list the results in it.
 
 ## Tests
 
