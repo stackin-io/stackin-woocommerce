@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.1.0 — 2026-12-29
+
+### Features
+- **order:** report every order to the integrations panel (#16) (#52)
+- **checkout:** ask for CPF, CNPJ and state registration in both checkouts (#8) (#49)
+- **buyer:** read CPF, CNPJ and state registration from Brazilian Market (#7) (#48)
+- **webhook:** receive the signed deliveries of Stackin (#6) (#47)
+- **panel:** list the store in the Stackin panel with its webhook endpoint (#5) (#45)
+- **connection:** connect the store to Stackin with OAuth2 and PKCE (#4) (#39)
+- **plugin:** scaffold with HPOS declaration and prefixed SDK (#1) (#30)
+
+### Bug Fixes
+- **security:** refuse a replayed delivery and keep the API key out of dumps (#53)
+- **plugin-check:** fail on warnings and clear the four of the database lock (#51)
+
+### Docs
+- **readme:** complete the wordpress.org listing and the submission guides (#20) (#55)
+- list the WordPress standards and close the first gaps (#44)
+- make the repository docs self-contained for public release (#36)
+- describe the setup, the limits and the release flow (#24) (#33)
+- skill references
+- README stub
+
+### Tests
+- **harness:** wp-env sites, order factories, fake Stackin and signed webhooks (#3) (#31)
+
+### Build
+- **quality:** add lint, PHPCS, PHPStan and Plugin Check scripts (#2) (#32)
+
+### CI
+- **release:** check the package and publish it on wordpress.org from a version tag (#54)
+- run the checks on GitHub Actions (#41)
+
 One section per release, in the format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
