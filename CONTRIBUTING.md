@@ -52,4 +52,4 @@ Stop the sites with `npx wp-env stop --config .wp-env.latest.json` and `--config
 2. Commit with [Conventional Commits](https://www.conventionalcommits.org/): `feat(settings): store the connection`.
 3. Open one pull request per issue into `develop`, with `Closes #42` in the body.
 
-The code rules are in [AGENTS.md](AGENTS.md).
+The code rules are in [AGENTS.md](AGENTS.md), and the WordPress rules in [docs/WORDPRESS_STANDARDS.md](docs/WORDPRESS_STANDARDS.md).
