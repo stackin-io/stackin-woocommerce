@@ -13,9 +13,11 @@ use ArrayObject;
 use ReflectionProperty;
 use RuntimeException;
 use Stackin\WooCommerce\Vendor\GuzzleHttp\Client as HttpClient;
+use Stackin\WooCommerce\Vendor\GuzzleHttp\Exception\ConnectException;
 use Stackin\WooCommerce\Vendor\GuzzleHttp\Handler\MockHandler;
 use Stackin\WooCommerce\Vendor\GuzzleHttp\HandlerStack;
 use Stackin\WooCommerce\Vendor\GuzzleHttp\Middleware;
+use Stackin\WooCommerce\Vendor\GuzzleHttp\Psr7\Request;
 use Stackin\WooCommerce\Vendor\GuzzleHttp\Psr7\Response;
 use Stackin\WooCommerce\Vendor\Psr\Http\Message\RequestInterface;
 use Stackin\WooCommerce\Vendor\Stackin\Client;
@@ -90,6 +92,15 @@ final class FakeStackin {
 		$this->queue->append(
 			new Response( $status, $headers + array( 'Content-Type' => 'application/json' ), (string) wp_json_encode( $body ) )
 		);
+
+		return $this;
+	}
+
+	/**
+	 * Queues a connection that fails.
+	 */
+	public function will_not_answer(): self {
+		$this->queue->append( new ConnectException( 'timed out', new Request( 'GET', '/' ) ) );
 
 		return $this;
 	}

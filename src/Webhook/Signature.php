@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Signature {
 
-	private const TOLERANCE = 300;
+	public const TOLERANCE = 300;
 
 	/**
 	 * Whether the header signs this body with the secret, at most five minutes ago.

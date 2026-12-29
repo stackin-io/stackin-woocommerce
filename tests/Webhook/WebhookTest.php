@@ -71,7 +71,7 @@ final class WebhookTest extends WP_UnitTestCase {
 
 		$this->assertAnswer( 200, 'queued', $this->send( $delivery ) );
 		$this->assertAnswer( 200, 'repeated', $this->send( $delivery ) );
-		$this->assertAnswer( 200, 'queued', $this->send( $delivery->with_delivery_id( 'another' ) ) );
+		$this->assertAnswer( 200, 'queued', $this->send( $this->delivery( signed_at: time() - 60 ) ) );
 
 		$jobs = $this->jobs();
 		$this->assertCount( 2, $jobs );
@@ -91,6 +91,18 @@ final class WebhookTest extends WP_UnitTestCase {
 		}
 
 		$this->assertAnswer( 200, 'repeated', $this->send( $delivery ) );
+	}
+
+	/**
+	 * A captured delivery does not pass again under another id, not even for a store that connected again after it.
+	 */
+	public function test_refuses_a_replay_under_another_id(): void {
+		$delivery = $this->delivery();
+		$this->send( $delivery );
+		$this->kit->connect();
+
+		$this->assertAnswer( 200, 'repeated', $this->send( $delivery->with_delivery_id( 'another' ) ) );
+		$this->assertCount( 1, $this->jobs() );
 	}
 
 	/**
@@ -287,14 +299,15 @@ final class WebhookTest extends WP_UnitTestCase {
 	 * @param string                $event    Event name.
 	 * @param array<string, mixed>  $data     Fields that replace the data.
 	 * @param array<string, string> $envelope Fields that replace the envelope.
+	 * @param int|null              $signed_at Moment of the signature, now when null.
 	 */
-	private function delivery( string $event = 'integration.disconnect', array $data = array(), array $envelope = array() ): SignedWebhook {
+	private function delivery( string $event = 'integration.disconnect', array $data = array(), array $envelope = array(), ?int $signed_at = null ): SignedWebhook {
 		$account = array(
 			'provider'            => 'woocommerce',
 			'external_account_id' => $this->kit->accounts->get()['id'],
 		);
 
-		return SignedWebhook::make( self::SECRET, $event, array_merge( $account, $data ), $envelope );
+		return SignedWebhook::make( self::SECRET, $event, array_merge( $account, $data ), $envelope, $signed_at );
 	}
 
 	/**

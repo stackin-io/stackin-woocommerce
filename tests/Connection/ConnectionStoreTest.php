@@ -45,6 +45,16 @@ final class ConnectionStoreTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A dump of an object that holds the storage does not show the API key.
+	 */
+	public function test_hides_the_api_key_from_a_dump(): void {
+		$dump = print_r( new ConnectionKit( 'key-1' ), true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r
+
+		$this->assertStringContainsString( 'ConnectionStore', $dump );
+		$this->assertStringNotContainsString( 'key-1', $dump );
+	}
+
+	/**
 	 * Other salts make the connection unreadable, not a fatal error.
 	 */
 	public function test_does_not_read_with_other_salts(): void {
