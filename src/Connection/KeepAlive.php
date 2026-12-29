@@ -38,6 +38,7 @@ final class KeepAlive {
 	public function register(): void {
 		add_action( self::HOOK, array( $this, 'run' ) );
 		add_action( 'admin_init', array( $this, 'schedule' ) );
+		add_action( 'update_option_blogname', array( $this, 'rename' ) );
 	}
 
 	/**
@@ -56,6 +57,15 @@ final class KeepAlive {
 
 		if ( ! $scheduled ) {
 			as_schedule_recurring_action( time(), DAY_IN_SECONDS, self::HOOK, array(), self::GROUP );
+		}
+	}
+
+	/**
+	 * Syncs soon after the site gets another title, which names the store in the panel.
+	 */
+	public function rename(): void {
+		if ( null !== $this->store->get() ) {
+			as_enqueue_async_action( self::HOOK, array(), self::GROUP );
 		}
 	}
 

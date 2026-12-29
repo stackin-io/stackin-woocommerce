@@ -11,6 +11,7 @@ namespace Stackin\WooCommerce\Connection;
 
 use Closure;
 use DateTimeImmutable;
+use RuntimeException;
 use Stackin\WooCommerce\Vendor\Stackin\Client;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ApiError;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ConnectionFailedError;
@@ -49,6 +50,8 @@ final class Api {
 	 * @return R
 	 * @throws ConnectionError When the store is not connected, or is not any more.
 	 * @throws ApiError When the API refuses the request.
+	 * @throws ConnectionFailedError When the API does not answer.
+	 * @throws RuntimeException When another process holds the lock of the renewal.
 	 */
 	public function call( string $client, Closure $operation ): mixed {
 		try {

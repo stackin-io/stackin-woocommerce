@@ -21,6 +21,7 @@ use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Connection\KeepAlive;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 use Stackin\WooCommerce\Webhook\WebhookJob;
@@ -95,6 +96,7 @@ final class Plugin {
 	public function deactivate(): void {
 		KeepAlive::unschedule();
 		WebhookJob::unschedule();
+		OrderReport::unschedule();
 
 		if ( array() === $this->requirements()->unmet() ) {
 			require_once $this->libraries();
@@ -133,6 +135,7 @@ final class Plugin {
 		( new KeepAlive( $store, $panel ) )->register();
 		( new WebhookRoute( $store, $accounts, new DatabaseLock( 5, 'webhook' ) ) )->register();
 		( new WebhookJob( $store, $authorization, $panel ) )->register();
+		( new OrderReport( $store, $api, $accounts ) )->register();
 		( new BlockCheckout( new FieldRules( $store ) ) )->register();
 		( new ClassicCheckout( new FieldRules( $store ) ) )->register();
 	}
