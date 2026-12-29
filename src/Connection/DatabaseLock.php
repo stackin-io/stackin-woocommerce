@@ -32,12 +32,13 @@ final class DatabaseLock {
 	/**
 	 * Waits for the lock.
 	 *
+	 * @param int|null $timeout Seconds to wait, null for the limit of the lock.
 	 * @throws RuntimeException When another process keeps it for longer than the timeout.
 	 */
-	public function acquire(): void {
+	public function acquire( ?int $timeout = null ): void {
 		global $wpdb;
 
-		$taken = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $this->name(), $this->timeout ) );
+		$taken = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $this->name(), $timeout ?? $this->timeout ) );
 
 		if ( '1' !== (string) $taken ) {
 			throw new RuntimeException( 'The connection to Stackin is busy in another process.' );

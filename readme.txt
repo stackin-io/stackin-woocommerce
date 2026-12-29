@@ -18,11 +18,12 @@ It does not issue invoices.
 
 == External services ==
 
-This plugin connects to Stackin (api.stackin.io and sdk.stackin.io), the service that will issue the invoices of the store.
+This plugin connects to Stackin (api.stackin.io and sdk.stackin.io; its panel is at app.stackin.io), the service that will issue the invoices of the store.
 
 * When you click Connect, it sends the name of the site and the address of its admin callback, to register the store and ask for your approval.
 * Once the store is connected, it sends the title of the site, a random id of the store and the address that receives the notices of Stackin, so that the store appears in the Stackin panel. It sends them again once a day.
 * It asks Stackin to remove the store when you disconnect, deactivate or delete the plugin.
+* When you click Open in the Stackin panel, it asks for a code that works once and sends your browser with it to app.stackin.io.
 * When you open the settings tab, it reads the company name, CNPJ and environment, and whether the company can issue.
 
 It sends nothing before you click Connect, and no data of your customers.

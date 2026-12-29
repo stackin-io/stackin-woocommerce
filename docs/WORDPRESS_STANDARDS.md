@@ -45,7 +45,7 @@ Source of all 18: [Detailed Plugin Guidelines](https://developer.wordpress.org/p
 | 4 | Readable code, with public source and build tools | No minified, encoded or generated file; "Source code" in `readme.txt` |
 | 5 | No trialware: nothing locked until a payment, no access only to a sandbox | See the restrictions above |
 | 6 | A plugin may be the interface of an external service, even a paid one, when the service does something of substance and the readme documents it with its terms | "External services" in `readme.txt`. See [External service](#external-service) |
-| 7 | No contact with an external server and no tracking without explicit consent | Nothing is sent before a store manager clicks Connect in `src/Admin/SettingsTab.php`, which links the terms and the privacy policy; the daily check in `src/Connection/KeepAlive.php` runs only while the store is connected |
+| 7 | No contact with an external server and no tracking without explicit consent | Nothing is sent before a store manager clicks Connect in `src/Admin/SettingsTab.php`, which links the terms and the privacy policy; the daily sync in `src/Connection/KeepAlive.php` runs only while the store is connected |
 | 8 | No code from third parties: no own updater, no CDN, no admin page in an iframe | No updater, no remote asset, no iframe |
 | 9 | Nothing illegal or dishonest. Named examples: fake reviews, keyword stuffing, saying that a user pays to unlock included features, saying that the plugin provides or guarantees legal compliance | No text promises fiscal or legal compliance. See also [Compliance Disclaimers](https://developer.wordpress.org/plugins/wordpress-org/compliance-disclaimers/) |
 | 10 | Credits and links on the public site are optional and off by default | Nothing is printed on the public site |
@@ -118,8 +118,8 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 
 | Rule | Source | Here |
 |---|---|---|
-| Deactivating stops temporary work and deletes no setting | [Activation / Deactivation Hooks](https://developer.wordpress.org/plugins/plugin-basics/activation-deactivation-hooks/) | `src/Plugin.php` only unschedules the daily check |
-| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which revokes the connection and deletes both options; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
+| Deactivating stops temporary work and deletes no setting | [Activation / Deactivation Hooks](https://developer.wordpress.org/plugins/plugin-basics/activation-deactivation-hooks/) | `src/Plugin.php` unschedules the daily sync and asks Stackin to take the store out of its panel; the settings stay, and the next activation lists the store again |
+| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which takes the store out of the panel, revokes the connection and deletes the three options; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
 
 ## Privacy
 

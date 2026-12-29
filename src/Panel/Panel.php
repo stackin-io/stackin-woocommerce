@@ -16,6 +16,7 @@ use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ApiError;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ConnectionFailedError;
+use Stackin\WooCommerce\Vendor\Stackin\Errors\InvoiceError;
 use Stackin\WooCommerce\Vendor\Stackin\Webhooks;
 
 defined( 'ABSPATH' ) || exit;
@@ -35,6 +36,9 @@ final class Panel {
 	public const NOT_PUBLIC      = 'not_public';
 	public const REFUSED         = 'refused';
 	public const UNREACHABLE     = 'unreachable';
+	public const BUSY            = 'busy';
+
+	private const WAIT = 20;
 
 	/**
 	 * Takes its collaborators.
@@ -61,43 +65,20 @@ final class Panel {
 			return array();
 		}
 
-		try {
-			return $this->lock->hold( fn (): array => $this->join() );
-		} catch ( RuntimeException ) {
-			return array();
-		}
+		return $this->exclusively( fn (): array => $this->join(), 0 );
 	}
 
 	/**
-	 * Removes the webhook endpoint and marks the store as uninstalled. What fails stays recorded, to be tried again.
+	 * Marks the store as uninstalled and removes its webhook endpoint, after a sync in progress ends.
+	 *
+	 * @return list<string> What failed, as class constants.
 	 */
-	public function leave(): void {
+	public function leave(): array {
 		if ( null === $this->store->get() ) {
-			return;
+			return array();
 		}
 
-		$account = $this->accounts->get();
-
-		if ( '' !== $account['webhook_id'] && '' === $this->failure_of( fn () => $this->delete_webhook( $account['webhook_id'] ) ) ) {
-			$this->accounts->update(
-				array(
-					'webhook_id'     => '',
-					'webhook_secret' => '',
-				)
-			);
-		}
-
-		if ( ! $account['listed'] ) {
-			return;
-		}
-
-		$failure = $this->failure_of(
-			fn () => $this->api->call( PanelClient::class, static fn ( PanelClient $client ) => $client->delete_integration( $account['id'] ) )
-		);
-
-		if ( '' === $failure ) {
-			$this->accounts->update( array( 'listed' => false ) );
-		}
+		return $this->exclusively( fn (): array => $this->withdraw(), self::WAIT );
 	}
 
 	/**
@@ -114,8 +95,16 @@ final class Panel {
 			}
 		);
 
-		if ( '' !== $failure || '' === $code ) {
-			throw new ConnectionError( 'unreachable' );
+		if ( '' !== $failure ) {
+			$error = self::UNREACHABLE === $failure ? new ConnectionError( 'unreachable' ) : new ConnectionError( 'panel_refused' );
+
+			throw $error;
+		}
+
+		if ( '' === $code ) {
+			$this->accounts->update( array( 'listed' => false ) );
+
+			throw new ConnectionError( 'not_listed' );
 		}
 
 		return 'https://' . self::HOST . '/integrations/connect?code=' . rawurlencode( $code );
@@ -145,6 +134,79 @@ final class Panel {
 		}
 
 		return str_contains( $host, '.' ) && 1 !== preg_match( '/\.(local|localhost|test|internal|invalid)$/i', $host );
+	}
+
+	/**
+	 * Runs a change of the panel while no other process makes one.
+	 *
+	 * @param callable(): list<string> $change  Makes the change and returns what failed.
+	 * @param int                      $timeout Seconds to wait for the other process.
+	 * @return list<string>
+	 */
+	private function exclusively( callable $change, int $timeout ): array {
+		try {
+			$this->lock->acquire( $timeout );
+		} catch ( RuntimeException ) {
+			return array( self::BUSY );
+		}
+
+		try {
+			$this->accounts->forget();
+
+			return $change();
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	/**
+	 * Removes the store and every endpoint of its address. What fails stays recorded, to be tried again.
+	 *
+	 * @return list<string>
+	 */
+	private function withdraw(): array {
+		$account = $this->accounts->get();
+		$panel   = $this->failure_of(
+			fn () => $this->api->call( PanelClient::class, static fn ( PanelClient $client ) => $client->delete_integration( $account['id'] ) )
+		);
+		$webhook = $this->failure_of(
+			function () use ( $account ): void {
+				foreach ( $this->endpoints( $account['webhook_id'] ) as $endpoint ) {
+					$this->delete_webhook( (string) $endpoint['id'] );
+				}
+			}
+		);
+
+		if ( '' === $panel ) {
+			$this->accounts->update( array( 'listed' => false ) );
+		}
+
+		if ( '' === $webhook ) {
+			$this->accounts->update(
+				array(
+					'webhook_id'     => '',
+					'webhook_secret' => '',
+				)
+			);
+		}
+
+		return array_values( array_filter( array( $panel, $webhook ) ) );
+	}
+
+	/**
+	 * Active endpoints of this store: the stored one and those of its address.
+	 *
+	 * @param string $stored Id of the stored endpoint.
+	 * @return list<array<array-key, mixed>>
+	 */
+	private function endpoints( string $stored ): array {
+		$endpoints = $this->api->call( Webhooks::class, static fn ( Webhooks $client ): array => $client->list() );
+		$is_ours   = static fn ( mixed $endpoint ): bool => is_array( $endpoint )
+			&& ! empty( $endpoint['id'] )
+			&& ( $endpoint['is_active'] ?? true )
+			&& ( $endpoint['id'] === $stored || ( $endpoint['url'] ?? '' ) === self::webhook_url() );
+
+		return array_values( array_filter( $endpoints, $is_ours ) );
 	}
 
 	/**
@@ -183,22 +245,14 @@ final class Panel {
 			throw new ConnectionError( 'insecure_site' );
 		}
 
-		$stored    = $this->accounts->get()['webhook_id'];
-		$kept      = null;
-		$endpoints = $this->api->call( Webhooks::class, static fn ( Webhooks $client ): array => $client->list() );
+		$stored = $this->accounts->get()['webhook_id'];
+		$kept   = null;
 
-		foreach ( $endpoints as $endpoint ) {
-			$id          = (string) ( $endpoint['id'] ?? '' );
-			$is_same_url = ( $endpoint['url'] ?? '' ) === $url;
-
-			if ( ! ( $endpoint['is_active'] ?? true ) || ( $id !== $stored && ! $is_same_url ) ) {
-				continue;
-			}
-
-			if ( $id === $stored && $is_same_url && '' !== $this->accounts->webhook_secret() ) {
+		foreach ( $this->endpoints( $stored ) as $endpoint ) {
+			if ( $endpoint['id'] === $stored && ( $endpoint['url'] ?? '' ) === $url && '' !== $this->accounts->webhook_secret() ) {
 				$kept = $endpoint;
 			} else {
-				$this->delete_webhook( $id );
+				$this->delete_webhook( (string) $endpoint['id'] );
 			}
 		}
 
@@ -255,6 +309,8 @@ final class Panel {
 			return ConnectionError::INSECURE_SITE === $error->reason ? self::NOT_PUBLIC : self::REFUSED;
 		} catch ( ConnectionFailedError | RuntimeException ) {
 			return self::UNREACHABLE;
+		} catch ( InvoiceError ) {
+			return self::REFUSED;
 		}
 
 		return '';

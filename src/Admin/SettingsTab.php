@@ -42,7 +42,9 @@ final class SettingsTab {
 	private const DISCONNECTED  = 'disconnected';
 	private const SYNCED        = 'synced';
 	private const NOT_SYNCED    = 'not_synced';
+	private const SYNC_BUSY     = 'sync_busy';
 	private const NOT_REVOKED   = 'not_revoked';
+	private const NOT_REMOVED   = 'not_removed';
 	private const SIMPLES       = array( '1', '2', '4' );
 	private const NOTICE_PREFIX = 'stackin_notice_';
 
@@ -142,7 +144,8 @@ final class SettingsTab {
 	 */
 	public function handle_disconnect(): void {
 		$this->authorize( self::DISCONNECT );
-		$this->panel->leave();
+
+		$failures = $this->panel->leave();
 
 		try {
 			$is_revoked = $this->authorization->disconnect();
@@ -150,7 +153,13 @@ final class SettingsTab {
 			$this->leave( $error->reason );
 		}
 
-		$this->leave( $is_revoked ? self::DISCONNECTED : self::NOT_REVOKED );
+		$this->leave(
+			match ( true ) {
+				! $is_revoked          => self::NOT_REVOKED,
+				array() !== $failures  => self::NOT_REMOVED,
+				default                => self::DISCONNECTED,
+			}
+		);
 	}
 
 	/**
@@ -173,7 +182,16 @@ final class SettingsTab {
 	 */
 	public function handle_sync(): void {
 		$this->authorize( self::SYNC );
-		$this->leave( array() === $this->panel->sync() ? self::SYNCED : self::NOT_SYNCED );
+
+		$failures = $this->panel->sync();
+
+		$this->leave(
+			match ( $failures ) {
+				array()              => self::SYNCED,
+				array( Panel::BUSY ) => self::SYNC_BUSY,
+				default              => self::NOT_SYNCED,
+			}
+		);
 	}
 
 	/**
@@ -355,7 +373,7 @@ final class SettingsTab {
 	private static function describe_panel( string $code ): string {
 		return match ( $code ) {
 			''                     => '',
-			Panel::OWNED_ELSEWHERE => __( 'This store is connected to another Stackin company. Disconnect it there first.', 'stackin-nfe-for-woocommerce' ),
+			Panel::OWNED_ELSEWHERE => __( 'This store is connected to another Stackin company. Connect to that company again, use Disconnect here, and then connect to the new one.', 'stackin-nfe-for-woocommerce' ),
 			Panel::ANOTHER_APP     => __( 'This store was listed by another connected app of the company. Disconnect that app at Stackin first.', 'stackin-nfe-for-woocommerce' ),
 			Panel::UNREACHABLE     => __( 'Stackin did not answer when the store was being listed.', 'stackin-nfe-for-woocommerce' ),
 			default                => __( 'Stackin refused to list the store.', 'stackin-nfe-for-woocommerce' ),
@@ -504,6 +522,10 @@ final class SettingsTab {
 			self::SYNCED                    => __( 'The store is registered in the Stackin panel.', 'stackin-nfe-for-woocommerce' ),
 			self::NOT_SYNCED                => __( 'The registration in the Stackin panel failed again. The reason is below.', 'stackin-nfe-for-woocommerce' ),
 			self::NOT_REVOKED               => __( 'The store is disconnected, but Stackin did not confirm that it ended the access. Remove this store from the connected apps at app.stackin.io.', 'stackin-nfe-for-woocommerce' ),
+			self::SYNC_BUSY                 => __( 'The store is already being registered in the Stackin panel. Reload this page in a minute.', 'stackin-nfe-for-woocommerce' ),
+			self::NOT_REMOVED               => __( 'The store is disconnected, but Stackin did not confirm that it left the integrations of the company. To remove it, connect to the same company again and then disconnect.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::NOT_LISTED     => __( 'The store is not in the integrations of the company any more. List it again below.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::PANEL_REFUSED  => __( 'Stackin refused to open this store in the panel.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::NOT_SAVED      => __( 'The database of the store did not save the change. Try again.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::DENIED         => __( 'The connection was not approved on Stackin.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::INVALID_STATE  => __( 'The answer does not belong to a connection you started, or it took too long. Connect again.', 'stackin-nfe-for-woocommerce' ),

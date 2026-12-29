@@ -9,11 +9,13 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce\Tests\Panel;
 
+use Stackin\WooCommerce\Connection\ConnectionError;
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use WP_UnitTestCase;
+use wpdb;
 
 /**
  * Covers Panel, PanelClient and AccountStore.
@@ -172,16 +174,12 @@ final class PanelTest extends WP_UnitTestCase {
 	public function test_leaves_and_comes_back(): void {
 		$kit = $this->registered();
 		$id  = $kit->accounts->get()['id'];
-		$kit->stackin->will_answer( 204, array() )->will_answer( 204, array() );
+		$kit->stackin->will_answer( 204, array() )->will_answer( 200, array( $this->endpoint( 'hook-1' ), $this->endpoint( 'lost' ), $this->endpoint( 'other', 'https://outra.example/hook' ) ) )->will_answer( 204, array() )->will_answer( 204, array() );
 
-		$kit->panel->leave();
-
-		$this->assertSame( array( 'DELETE', 'DELETE' ), array_map( static fn ( $request ): string => $request->getMethod(), $kit->stackin->requests() ) );
+		$this->assertSame( array(), $kit->panel->leave() );
+		$this->assertSame( array( 'DELETE', 'GET', 'DELETE', 'DELETE' ), array_map( static fn ( $request ): string => $request->getMethod(), $kit->stackin->requests() ) );
 		$this->assertFalse( $kit->accounts->get()['listed'] );
 		$this->assertSame( '', $kit->accounts->webhook_secret() );
-
-		$kit->panel->leave();
-		$this->assertCount( 2, $kit->stackin->requests() );
 
 		$kit->stackin->will_answer( 200, array() )->will_answer( 200, array() )->will_answer( 201, array( 'id' => 'hook-2' ) );
 		$this->assertSame( array(), $kit->panel->sync() );
@@ -193,12 +191,74 @@ final class PanelTest extends WP_UnitTestCase {
 	 */
 	public function test_records_what_was_not_removed(): void {
 		$kit = $this->registered();
-		$kit->stackin->will_answer( 503, array() )->will_answer( 404, array() );
+		$kit->stackin->will_answer( 404, array() )->will_answer( 503, array() );
 
-		$kit->panel->leave();
-
+		$this->assertSame( array( Panel::UNREACHABLE ), $kit->panel->leave() );
 		$this->assertSame( 'hook-1', $kit->accounts->get()['webhook_id'] );
 		$this->assertFalse( $kit->accounts->get()['listed'] );
+	}
+
+	/**
+	 * A store whose registration got no answer is removed too.
+	 */
+	public function test_removes_a_store_that_is_not_known_to_be_listed(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		$kit->stackin->will_answer( 503, array() )->will_answer( 200, array() );
+
+		$this->assertSame( array( Panel::UNREACHABLE ), $kit->panel->leave() );
+		$this->assertSame( 'DELETE', $kit->stackin->requests()[0]->getMethod() );
+	}
+
+	/**
+	 * A sync that finds another one running says so.
+	 */
+	public function test_tells_that_another_process_is_working(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		$other = new wpdb( ...array_map( 'constant', array( 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'DB_HOST' ) ) );
+		$other->get_var( $other->prepare( 'SELECT GET_LOCK(%s, 0)', ( new DatabaseLock( 0, 'panel' ) )->name() ) );
+
+		$this->assertSame( array( Panel::BUSY ), $kit->panel->sync() );
+		$this->assertSame( array(), $kit->stackin->requests() );
+
+		$other->close();
+	}
+
+	/**
+	 * The merchant learns why the panel did not open.
+	 *
+	 * @dataProvider handoffs
+	 *
+	 * @param int    $status   Status of the answer.
+	 * @param string $expected Expected reason.
+	 * @param bool   $listed   Whether the store still counts as listed.
+	 */
+	public function test_tells_why_the_panel_did_not_open( int $status, string $expected, bool $listed ): void {
+		$kit = $this->registered();
+		$kit->stackin->will_answer( $status, array() );
+
+		try {
+			$kit->panel->handoff_url();
+			$this->fail( 'The panel opened.' );
+		} catch ( ConnectionError $error ) {
+			$this->assertSame( $expected, $error->reason );
+		}
+
+		$this->assertSame( $listed, $kit->accounts->get()['listed'] );
+	}
+
+	/**
+	 * Refusals of the handoff.
+	 *
+	 * @return array<string, array{0: int, 1: string, 2: bool}>
+	 */
+	public static function handoffs(): array {
+		return array(
+			'down'    => array( 503, ConnectionError::UNREACHABLE, true ),
+			'refused' => array( 403, ConnectionError::PANEL_REFUSED, true ),
+			'gone'    => array( 404, ConnectionError::NOT_LISTED, false ),
+		);
 	}
 
 	/**

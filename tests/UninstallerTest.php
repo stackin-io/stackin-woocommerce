@@ -30,7 +30,7 @@ final class UninstallerTest extends WP_UnitTestCase {
 		$kit->connect();
 		$kit->accounts->update( array( 'listed' => true ) );
 		$kit->accounts->keep_webhook( 'hook-1', 'secret' );
-		$kit->stackin->will_answer( 204, array() )->will_answer( 204, array() );
+		$kit->stackin->will_answer( 204, array() )->will_answer( 200, array() );
 		update_option( Authorization::CLIENT_OPTION, array( 'client_id' => 'stackin-client' ), false );
 
 		( new Uninstaller( new OAuthServer(), $kit->store, $kit->panel ) )->run();

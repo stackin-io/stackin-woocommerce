@@ -30,6 +30,8 @@ final class ConnectionError extends RuntimeException {
 	public const MANY_COMPANIES = 'many_companies';
 	public const PERMISSIONS    = 'permissions';
 	public const NOT_SAVED      = 'not_saved';
+	public const NOT_LISTED     = 'not_listed';
+	public const PANEL_REFUSED  = 'panel_refused';
 
 	/**
 	 * Takes the reason and what Stackin said about it.

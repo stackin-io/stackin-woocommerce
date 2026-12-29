@@ -58,6 +58,14 @@ final class AccountStore {
 	}
 
 	/**
+	 * Drops the value cached in this request, which another process may have replaced.
+	 */
+	public function forget(): void {
+		wp_cache_delete( self::OPTION, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+	}
+
+	/**
 	 * Changes some fields.
 	 *
 	 * @param array<string, string|bool> $fields Fields to replace.
