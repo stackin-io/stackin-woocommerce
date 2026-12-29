@@ -1,0 +1,62 @@
+{
+    "name": "stackin-io/stackin-woocommerce",
+    "description": "WordPress plugin that connects WooCommerce to the Stackin fiscal document API.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://stackin.io",
+    "require": {
+        "php": ">=8.1",
+        "stackin-io/stackin-php-sdk": "^0.34"
+    },
+    "require-dev": {
+        "brianhenryie/strauss": "^0.32"
+    },
+    "replace": {
+        "symfony/polyfill-php80": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Stackin\\WooCommerce\\": "src/"
+        }
+    },
+    "config": {
+        "autoloader-suffix": "StackinWooCommerce",
+        "platform": {
+            "php": "8.1.0"
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "prefix": "strauss",
+        "build": [
+            "@prefix",
+            "bash bin/build.sh"
+        ]
+    },
+    "scripts-descriptions": {
+        "prefix": "Write the prefixed copy of the runtime dependencies to vendor-prefixed/.",
+        "build": "Prefix the dependencies and write build/stackin-nfe-for-woocommerce and its zip."
+    },
+    "extra": {
+        "strauss": {
+            "target_directory": "vendor-prefixed",
+            "namespace_prefix": "Stackin\\WooCommerce\\Vendor\\",
+            "classmap_prefix": "Stackin_WooCommerce_Vendor_",
+            "constant_prefix": "STACKIN_WOOCOMMERCE_VENDOR_",
+            "functions_prefix": "stackin_woocommerce_vendor_",
+            "packages": [
+                "stackin-io/stackin-php-sdk"
+            ],
+            "delete_vendor_packages": false,
+            "delete_vendor_files": false,
+            "include_modified_date": false,
+            "include_author": false,
+            "exclude_from_copy": {
+                "file_patterns": [
+                    "/\\/stackin-php-sdk\\/(?!src\\/|LICENSE)/",
+                    "/\\/(README|CHANGELOG|UPGRADING|CONTRIBUTING)\\.md$/"
+                ]
+            }
+        }
+    }
+}
