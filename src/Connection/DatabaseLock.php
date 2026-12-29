@@ -38,7 +38,7 @@ final class DatabaseLock {
 	public function acquire( ?int $timeout = null ): void {
 		global $wpdb;
 
-		$taken = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $this->name(), $timeout ?? $this->timeout ) );
+		$taken = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $this->name(), $timeout ?? $this->timeout ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 		if ( '1' !== (string) $taken ) {
 			throw new RuntimeException( 'The connection to Stackin is busy in another process.' );
@@ -51,7 +51,7 @@ final class DatabaseLock {
 	public function release(): void {
 		global $wpdb;
 
-		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $this->name() ) );
+		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $this->name() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 
 	/**
