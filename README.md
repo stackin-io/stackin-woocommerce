@@ -20,7 +20,17 @@ WordPress plugin that will issue the NF-e (nota fiscal eletronica) of paid WooCo
 
 > **Em portugues:** plugin WordPress que vai emitir a NF-e dos pedidos pagos do WooCommerce pela API da Stackin, sem lidar com certificado digital, XML ou SEFAZ.
 
-**Status: connection and checkout fields.** Version 0.1.0 connects the store to a Stackin company, asks the buyer for the fiscal data, and does not issue invoices.
+**Status: connection, checkout fields and order list.** Version 0.1.0 connects the store to a Stackin company, asks the buyer for the fiscal data, shows the orders in the Stackin panel, and does not issue invoices.
+
+## Download
+
+**[Download stackin-nfe-for-woocommerce.zip](https://github.com/stackin-io/stackin-woocommerce/releases/latest/download/stackin-nfe-for-woocommerce.zip)**, the installable package of the latest release.
+
+1. In WordPress, open Plugins, Add New Plugin, Upload Plugin.
+2. Choose the zip, click Install Now and then Activate.
+3. Open WooCommerce > Settings > Stackin and connect the store.
+
+The link works from the first [release](https://github.com/stackin-io/stackin-woocommerce/releases) on, and there is none yet. Until then, run `composer build` and upload `build/stackin-nfe-for-woocommerce.zip`. The plugin is not on wordpress.org yet.
 
 ## What works today
 
@@ -28,11 +38,8 @@ WordPress plugin that will issue the NF-e (nota fiscal eletronica) of paid WooCo
 - It declares its compatibility with high-performance order storage and with the cart and checkout blocks.
 - **WooCommerce > Settings > Stackin** connects the store to one Stackin company and shows its environment and what it still needs to issue an NF-e. The store then appears in the integrations of the company at app.stackin.io. Nothing goes to Stackin before the merchant clicks Connect.
 - The checkout of a connected store asks for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. See [Checkout fields](#checkout-fields).
+- Each order created or changed while the store is connected appears in the integration of the store at app.stackin.io. See [Orders in the Stackin panel](#orders-in-the-stackin-panel).
 - It carries the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and Guzzle under its own namespace, so another plugin can load a different Guzzle.
-
-## Install
-
-There is no published release yet, so the plugin is not on wordpress.org and has no installable download. To try the development version, follow the quick start below, or build the zip with `composer build` and upload `build/stackin-nfe-for-woocommerce.zip` in Plugins, Add New.
 
 ## Connection
 
@@ -64,6 +71,22 @@ The fields appear in the classic and in the block checkout once the store is con
 - The answers are stored in the order and in the account of the customer, under the same names in both checkouts. They are not sent to Stackin.
 - With [Brazilian Market on WooCommerce](https://wordpress.org/plugins/woocommerce-extra-checkout-fields-for-brazil/) active, its own fields stay in the classic checkout and this plugin adds none there. When the checkout page of the store is the block checkout, where Brazilian Market has no fields, this plugin adds its own.
 - The texts are in English. The translation to Brazilian Portuguese is [#19](https://github.com/stackin-io/stackin-woocommerce/issues/19).
+
+## Orders in the Stackin panel
+
+When an order is created or its status changes, a background job of Action Scheduler sends its number and its status to Stackin. Nothing about the buyer, the products or the amounts is sent.
+
+| Order in WooCommerce | Status in the panel |
+|---|---|
+| Pending payment, on hold, failed | Awaiting payment |
+| Processing, completed | Received |
+| Cancelled, refunded, in the trash | Cancelled |
+| A status added by another plugin | Received when the order is paid, awaiting payment otherwise |
+
+- Each report carries the whole state of the order, so a repeated one changes nothing. Drafts of the checkout are not sent.
+- When Stackin does not answer, the report is tried again up to nine times, over about 43 hours. A refusal is not tried again. Both are in the WooCommerce logs, source `stackin`.
+- An order from before the connection, or changed while the store was disconnected, appears when its status changes again. A partial refund does not change the status.
+- An order deleted without going through the trash keeps its last status in the panel.
 
 ## Requirements
 
@@ -101,7 +124,7 @@ composer test
 
 Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: mapping an order to an NF-e, issuing on a paid order, the DANFE in the order screen, cancellation and the wordpress.org submission.
 
-Issuing a homologation NF-e from a local order is not possible until the order mapping ([#11](https://github.com/stackin-io/stackin-woocommerce/issues/11)) and the issuing job ([#12](https://github.com/stackin-io/stackin-woocommerce/issues/12)) land. Until then the tests use a fake Stackin and signed webhook deliveries, and never reach the network.
+Issuing a homologation NF-e from a local order is not possible until the order mapping ([#11](https://github.com/stackin-io/stackin-woocommerce/issues/11)) and the issuing job ([#12](https://github.com/stackin-io/stackin-woocommerce/issues/12)) land. Until then the panel shows no invoice for an order. The tests use a fake Stackin and signed webhook deliveries, and never reach the network.
 
 ### Limits of the planned first version
 
@@ -121,24 +144,34 @@ These cases stay out of the first version that issues:
 | `src/` | the plugin, namespace `Stackin\WooCommerce` |
 | `vendor-prefixed/` | the SDK and its dependencies, namespace `Stackin\WooCommerce\Vendor` (generated, not committed) |
 | `tests/` | PHPUnit tests; `tests/Support` has the order factory, the fake Stackin and the signed webhooks |
-| `bin/` | build, lint, test and Plugin Check scripts |
+| `bin/` | build, package check, Subversion release, lint, test and Plugin Check scripts |
 | `readme.txt` | the readme that ships in the package |
 
 ## Release
 
-There is no published release and no release pipeline yet ([#21](https://github.com/stackin-io/stackin-woocommerce/issues/21)). To cut one:
+There is no published release yet. To cut one:
 
 1. In a pull request to `develop`, set the same version in the plugin header and in the `Stable tag` of `readme.txt`, and move the `Unreleased` entries of [CHANGELOG.md](CHANGELOG.md) and the changelog of `readme.txt` under it.
 2. Promote `develop` to `master` with a pull request.
-3. Create the release from `master`. It tags the version and publishes nothing.
+3. Create the release from `master`, with a tag of the version, such as `v0.1.0`.
 
-`composer build` writes the installable zip to `build/`.
+The tag starts `.github/workflows/release.yml`: it builds the package, compares its versions with the tag, runs Plugin Check, rehearses the release in a temporary Subversion repository, attaches the zip to the release and publishes the version on wordpress.org.
+
+The last step needs the secret `SVN_PASSWORD` in the environment `wordpress-org` of this repository, the Subversion password of the account `stackinio`. Without it the workflow publishes nothing and says so. The password exists only after the directory approves the plugin; storing it is one command, which asks for the value:
+
+```bash
+gh secret set SVN_PASSWORD --env wordpress-org --repo stackin-io/stackin-woocommerce
+```
+
+`composer publish-dry-run` runs the same steps on your machine without a credential, and sends nothing.
 
 ## Docs and support
 
 - API reference: <https://docs.stackin.io>
 - Bugs and questions: [open an issue](https://github.com/stackin-io/stackin-woocommerce/issues)
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Submission to the plugin directory: [docs/SUBMISSION.md](docs/SUBMISSION.md)
+- Submission to the WooCommerce Marketplace: [docs/WOOCOMMERCE_MARKETPLACE.md](docs/WOOCOMMERCE_MARKETPLACE.md)
 
 ## License
 

@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        site: ["latest", "minimum"]
+        site: ["latest", "previous", "minimum"]
     steps:
       - uses: actions/checkout@v5
         with:

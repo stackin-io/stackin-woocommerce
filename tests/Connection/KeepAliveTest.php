@@ -58,6 +58,19 @@ final class KeepAliveTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A new title of the site is sent soon, only by a connected store.
+	 */
+	public function test_sends_a_new_title(): void {
+		$kit = new ConnectionKit();
+		update_option( 'blogname', 'Loja Um' );
+		$this->assertFalse( $this->is_scheduled() );
+
+		$kit->connect();
+		update_option( 'blogname', 'Loja Dois' );
+		$this->assertTrue( $this->is_scheduled() );
+	}
+
+	/**
 	 * Whether the daily run is scheduled.
 	 */
 	private function is_scheduled(): bool {

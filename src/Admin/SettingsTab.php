@@ -351,7 +351,7 @@ final class SettingsTab {
 		}
 
 		printf(
-			'<p class="description"><a href="%s" target="_blank" rel="noopener">%s</a> | <a href="%s" target="_blank" rel="noopener">%s</a></p>',
+			'<p class="description"><a href="%s">%s</a> | <a href="%s">%s</a></p>',
 			esc_url( 'https://app.stackin.io/terms' ),
 			esc_html__( 'Stackin terms of use', 'stackin-nfe-for-woocommerce' ),
 			esc_url( 'https://app.stackin.io/privacy' ),
@@ -478,7 +478,7 @@ final class SettingsTab {
 
 			if ( is_string( $fix_url ) && '' !== $fix_url ) {
 				printf(
-					'<p><a href="%s" target="_blank" rel="noopener">%s</a></p>',
+					'<p><a href="%s">%s</a></p>',
 					esc_url( $fix_url ),
 					esc_html__( 'Fix it at Stackin', 'stackin-nfe-for-woocommerce' )
 				);

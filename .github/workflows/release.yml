@@ -1,0 +1,138 @@
+name: Release
+
+on:
+  pull_request:
+    branches: ["develop", "master"]
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SLUG: stackin-nfe-for-woocommerce
+
+jobs:
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@2.41.0
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer build
+      - name: Refuse a package with a forbidden file or without the main file
+        run: bash tests/package.sh
+      - name: Compare the tag with the version of the plugin
+        if: github.ref_type == 'tag'
+        run: bash bin/check-package.sh "${GITHUB_REF_NAME#v}"
+      - uses: actions/setup-node@v7.0.0
+        if: github.ref_type == 'tag'
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Run Plugin Check, which also validates readme.txt
+        if: github.ref_type == 'tag'
+        run: |
+          npm ci
+          bash bin/plugin-check.sh
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: package
+          path: build/${{ env.SLUG }}.zip
+          if-no-files-found: error
+
+  rehearsal:
+    name: Subversion dry run
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: package
+          path: build
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq subversion
+      - run: unzip -q "build/$SLUG.zip" -d build
+      - run: bash bin/svn-deploy.sh --dry-run
+
+  attach:
+    name: Attach the zip to the release
+    needs: rehearsal
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: package
+          path: build
+      - name: Wait for the release of the tag and attach the zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" "build/$SLUG.zip" --clobber
+              exit 0
+            fi
+
+            sleep 15
+          done
+
+          echo "::error::The tag $GITHUB_REF_NAME has no release."
+          exit 1
+
+  deploy:
+    name: Publish on wordpress.org
+    needs: rehearsal
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: wordpress-org
+    steps:
+      - name: Look for the Subversion password
+        id: credential
+        env:
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          if [ -n "$SVN_PASSWORD" ]; then
+            echo "is_set=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "::notice::The environment wordpress-org has no SVN_PASSWORD, so nothing was published."
+          fi
+      - uses: actions/checkout@v7.0.1
+        if: steps.credential.outputs.is_set == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        if: steps.credential.outputs.is_set == 'true'
+        with:
+          name: package
+          path: build
+      - name: Publish
+        if: steps.credential.outputs.is_set == 'true'
+        env:
+          SVN_USERNAME: stackinio
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq subversion
+          unzip -q "build/$SLUG.zip" -d build
+          bash bin/svn-deploy.sh "${GITHUB_REF_NAME#v}"
