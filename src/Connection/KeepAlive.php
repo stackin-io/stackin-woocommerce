@@ -9,13 +9,12 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce\Connection;
 
-use Exception;
-use Stackin\WooCommerce\Vendor\Stackin\Invoice;
+use Stackin\WooCommerce\Panel\Panel;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Renews the tokens every day, because an unused refresh token expires in 30 days.
+ * Syncs the panel every day, which also renews the tokens: an unused refresh token expires in 30 days.
  */
 final class KeepAlive {
 
@@ -26,11 +25,11 @@ final class KeepAlive {
 	 * Takes its collaborators.
 	 *
 	 * @param ConnectionStore $store Storage of the connection.
-	 * @param Api             $api   Calls to the API.
+	 * @param Panel           $panel Presence of the store in the panel.
 	 */
 	public function __construct(
 		private readonly ConnectionStore $store,
-		private readonly Api $api
+		private readonly Panel $panel
 	) {}
 
 	/**
@@ -42,7 +41,7 @@ final class KeepAlive {
 	}
 
 	/**
-	 * Schedules the daily run while the store is connected.
+	 * Schedules the daily run while the store is connected, starting now.
 	 */
 	public function schedule(): void {
 		$scheduled = as_has_scheduled_action( self::HOOK, array(), self::GROUP );
@@ -56,7 +55,7 @@ final class KeepAlive {
 		}
 
 		if ( ! $scheduled ) {
-			as_schedule_recurring_action( time() + DAY_IN_SECONDS, DAY_IN_SECONDS, self::HOOK, array(), self::GROUP );
+			as_schedule_recurring_action( time(), DAY_IN_SECONDS, self::HOOK, array(), self::GROUP );
 		}
 	}
 
@@ -70,17 +69,13 @@ final class KeepAlive {
 	}
 
 	/**
-	 * Uses the credential once, which renews it when it has expired.
+	 * Syncs once and logs what failed.
 	 */
 	public function run(): void {
-		if ( null === $this->store->get() ) {
-			return;
-		}
+		$failures = $this->panel->sync();
 
-		try {
-			$this->api->call( Invoice::class, static fn ( Invoice $client ): array => $client->companies() );
-		} catch ( Exception $error ) {
-			wc_get_logger()->warning( 'The connection to Stackin could not be checked: ' . $error->getMessage(), array( 'source' => 'stackin' ) );
+		if ( array() !== $failures ) {
+			wc_get_logger()->warning( 'The sync with the Stackin panel failed: ' . implode( ', ', $failures ), array( 'source' => 'stackin' ) );
 		}
 	}
 }

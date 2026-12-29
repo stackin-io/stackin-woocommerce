@@ -12,6 +12,7 @@ namespace Stackin\WooCommerce\Tests;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Uninstaller;
 use WP_UnitTestCase;
@@ -27,13 +28,18 @@ final class UninstallerTest extends WP_UnitTestCase {
 	public function test_leaves_nothing_behind(): void {
 		$kit = new ConnectionKit();
 		$kit->connect();
+		$kit->accounts->update( array( 'listed' => true ) );
+		$kit->accounts->keep_webhook( 'hook-1', 'secret' );
+		$kit->stackin->will_answer( 204, array() )->will_answer( 204, array() );
 		update_option( Authorization::CLIENT_OPTION, array( 'client_id' => 'stackin-client' ), false );
 
-		( new Uninstaller( new OAuthServer() ) )->run();
+		( new Uninstaller( new OAuthServer(), $kit->store, $kit->panel ) )->run();
 
 		$this->assertSame( array( array( 'token' => 'refresh-1' ) ), $kit->oauth->sent( '/oauth/revoke' ) );
 		$this->assertFalse( get_option( ConnectionStore::OPTION ) );
 		$this->assertFalse( get_option( Authorization::CLIENT_OPTION ) );
+		$this->assertFalse( get_option( AccountStore::OPTION ) );
+		$this->assertSame( 0, $kit->stackin->pending() );
 	}
 
 	/**
@@ -44,7 +50,7 @@ final class UninstallerTest extends WP_UnitTestCase {
 		$kit->connect();
 		ConnectionKit::move_site( 'https://staging.example' );
 
-		( new Uninstaller( new OAuthServer() ) )->run();
+		( new Uninstaller( new OAuthServer(), $kit->store, $kit->panel ) )->run();
 
 		$this->assertSame( array(), $kit->oauth->requests );
 		$this->assertFalse( get_option( ConnectionStore::OPTION ) );

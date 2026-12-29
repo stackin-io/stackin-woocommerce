@@ -19,11 +19,15 @@ defined( 'ABSPATH' ) || exit;
 final class DatabaseLock {
 
 	/**
-	 * Takes the wait limit.
+	 * Takes the wait limit and what the lock protects.
 	 *
-	 * @param int $timeout Seconds to wait for another process.
+	 * @param int    $timeout Seconds to wait for another process.
+	 * @param string $purpose Word that tells one lock from another.
 	 */
-	public function __construct( private readonly int $timeout = 15 ) {}
+	public function __construct(
+		private readonly int $timeout = 15,
+		private readonly string $purpose = 'connection'
+	) {}
 
 	/**
 	 * Waits for the lock.
@@ -72,6 +76,6 @@ final class DatabaseLock {
 	public function name(): string {
 		global $wpdb;
 
-		return 'stackin_' . md5( $wpdb->dbname . $wpdb->prefix );
+		return "stackin_{$this->purpose}_" . md5( $wpdb->dbname . $wpdb->prefix );
 	}
 }
