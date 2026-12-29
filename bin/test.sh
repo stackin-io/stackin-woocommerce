@@ -7,9 +7,9 @@ site="${1:-latest}"
 shift || true
 
 case "$site" in
-	latest | minimum) ;;
+	latest | previous | minimum) ;;
 	*)
-		echo "usage: bin/test.sh [latest|minimum] [phpunit options]" >&2
+		echo "usage: bin/test.sh [latest|previous|minimum] [phpunit options]" >&2
 		exit 2
 		;;
 esac
