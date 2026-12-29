@@ -20,4 +20,4 @@ Rules an AI agent (or a new contributor) follows in this repository.
 ## Flow
 
 - Branches are `<kind>/<issue>[-slug]` from `develop`; commits follow Conventional Commits; one pull request per issue.
-- Branches, pull requests, merges and releases go through the Action Platform.
+- Pull requests are merged only with green CI.
