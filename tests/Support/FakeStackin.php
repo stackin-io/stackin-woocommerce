@@ -82,9 +82,9 @@ final class FakeStackin {
 	/**
 	 * Queues an answer.
 	 *
-	 * @param int                   $status  HTTP status.
-	 * @param array<string, mixed>  $body    JSON body.
-	 * @param array<string, string> $headers Response headers.
+	 * @param int                     $status  HTTP status.
+	 * @param array<array-key, mixed> $body  JSON body.
+	 * @param array<string, string>   $headers Response headers.
 	 */
 	public function will_answer( int $status, array $body, array $headers = array() ): self {
 		$this->queue->append(

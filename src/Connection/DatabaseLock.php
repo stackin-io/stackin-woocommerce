@@ -19,21 +19,26 @@ defined( 'ABSPATH' ) || exit;
 final class DatabaseLock {
 
 	/**
-	 * Takes the wait limit.
+	 * Takes the wait limit and what the lock protects.
 	 *
-	 * @param int $timeout Seconds to wait for another process.
+	 * @param int    $timeout Seconds to wait for another process.
+	 * @param string $purpose Word that tells one lock from another.
 	 */
-	public function __construct( private readonly int $timeout = 15 ) {}
+	public function __construct(
+		private readonly int $timeout = 15,
+		private readonly string $purpose = 'connection'
+	) {}
 
 	/**
 	 * Waits for the lock.
 	 *
+	 * @param int|null $timeout Seconds to wait, null for the limit of the lock.
 	 * @throws RuntimeException When another process keeps it for longer than the timeout.
 	 */
-	public function acquire(): void {
+	public function acquire( ?int $timeout = null ): void {
 		global $wpdb;
 
-		$taken = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $this->name(), $this->timeout ) );
+		$taken = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $this->name(), $timeout ?? $this->timeout ) );
 
 		if ( '1' !== (string) $taken ) {
 			throw new RuntimeException( 'The connection to Stackin is busy in another process.' );
@@ -72,6 +77,6 @@ final class DatabaseLock {
 	public function name(): string {
 		global $wpdb;
 
-		return 'stackin_' . md5( $wpdb->dbname . $wpdb->prefix );
+		return "stackin_{$this->purpose}_" . md5( $wpdb->dbname . $wpdb->prefix );
 	}
 }

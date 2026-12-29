@@ -16,6 +16,8 @@ use Stackin\WooCommerce\Connection\Connection;
 use Stackin\WooCommerce\Connection\ConnectionError;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Panel\AccountStore;
+use Stackin\WooCommerce\Panel\Panel;
 use Stackin\WooCommerce\Vendor\Stackin\Invoice;
 
 defined( 'ABSPATH' ) || exit;
@@ -32,11 +34,17 @@ final class SettingsTab {
 	public const CONNECT_KEY = 'stackin_connect_key';
 	public const DISCONNECT  = 'stackin_disconnect';
 	public const SAME_STORE  = 'stackin_same_store';
+	public const SYNC        = 'stackin_sync';
+	public const OPEN_PANEL  = 'stackin_open_panel';
 
 	private const NONCE         = 'stackin_nonce';
 	private const CONNECTED     = 'connected';
 	private const DISCONNECTED  = 'disconnected';
+	private const SYNCED        = 'synced';
+	private const NOT_SYNCED    = 'not_synced';
+	private const SYNC_BUSY     = 'sync_busy';
 	private const NOT_REVOKED   = 'not_revoked';
+	private const NOT_REMOVED   = 'not_removed';
 	private const SIMPLES       = array( '1', '2', '4' );
 	private const NOTICE_PREFIX = 'stackin_notice_';
 
@@ -46,11 +54,15 @@ final class SettingsTab {
 	 * @param ConnectionStore $store         Storage of the connection.
 	 * @param Authorization   $authorization Connects and disconnects the store.
 	 * @param Api             $api           Calls to the API.
+	 * @param Panel           $panel         Presence of the store in the panel.
+	 * @param AccountStore    $accounts      Identity of the store in the panel.
 	 */
 	public function __construct(
 		private readonly ConnectionStore $store,
 		private readonly Authorization $authorization,
-		private readonly Api $api
+		private readonly Api $api,
+		private readonly Panel $panel,
+		private readonly AccountStore $accounts
 	) {}
 
 	/**
@@ -64,6 +76,8 @@ final class SettingsTab {
 		add_action( 'admin_post_' . self::CONNECT_KEY, array( $this, 'handle_connect_key' ) );
 		add_action( 'admin_post_' . self::DISCONNECT, array( $this, 'handle_disconnect' ) );
 		add_action( 'admin_post_' . self::SAME_STORE, array( $this, 'handle_same_store' ) );
+		add_action( 'admin_post_' . self::SYNC, array( $this, 'handle_sync' ) );
+		add_action( 'admin_post_' . self::OPEN_PANEL, array( $this, 'handle_open_panel' ) );
 		add_action( 'admin_post_' . Authorization::CALLBACK_ACTION, array( $this, 'handle_callback' ) );
 	}
 
@@ -98,12 +112,7 @@ final class SettingsTab {
 			$this->leave( $error->reason, $error->detail );
 		}
 
-		add_filter(
-			'allowed_redirect_hosts',
-			static fn ( array $hosts ): array => array_merge( $hosts, array( (string) wp_parse_url( OAuthServer::URL, PHP_URL_HOST ) ) )
-		);
-		wp_safe_redirect( $url );
-		exit;
+		$this->go_to( $url );
 	}
 
 	/**
@@ -136,13 +145,21 @@ final class SettingsTab {
 	public function handle_disconnect(): void {
 		$this->authorize( self::DISCONNECT );
 
+		$failures = $this->panel->leave();
+
 		try {
 			$is_revoked = $this->authorization->disconnect();
 		} catch ( ConnectionError $error ) {
 			$this->leave( $error->reason );
 		}
 
-		$this->leave( $is_revoked ? self::DISCONNECTED : self::NOT_REVOKED );
+		$this->leave(
+			match ( true ) {
+				! $is_revoked          => self::NOT_REVOKED,
+				array() !== $failures  => self::NOT_REMOVED,
+				default                => self::DISCONNECTED,
+			}
+		);
 	}
 
 	/**
@@ -150,7 +167,46 @@ final class SettingsTab {
 	 */
 	public function handle_same_store(): void {
 		$this->authorize( self::SAME_STORE );
-		$this->finish( fn (): Connection => $this->authorization->confirm_site() );
+		$this->finish(
+			function (): Connection {
+				$connection = $this->authorization->confirm_site();
+				$this->accounts->adopt_site();
+
+				return $connection;
+			}
+		);
+	}
+
+	/**
+	 * Repeats the registration in the panel.
+	 */
+	public function handle_sync(): void {
+		$this->authorize( self::SYNC );
+
+		$failures = $this->panel->sync();
+
+		$this->leave(
+			match ( $failures ) {
+				array()              => self::SYNCED,
+				array( Panel::BUSY ) => self::SYNC_BUSY,
+				default              => self::NOT_SYNCED,
+			}
+		);
+	}
+
+	/**
+	 * Opens the store in the Stackin panel.
+	 */
+	public function handle_open_panel(): void {
+		$this->authorize( self::OPEN_PANEL );
+
+		try {
+			$url = $this->panel->handoff_url();
+		} catch ( ConnectionError $error ) {
+			$this->leave( $error->reason );
+		}
+
+		$this->go_to( $url );
 	}
 
 	/**
@@ -279,9 +335,63 @@ final class SettingsTab {
 			$this->render_readiness( $readiness );
 		}
 
+		printf( '</td></tr><tr><th scope="row">%s</th><td>', esc_html__( 'Stackin panel', 'stackin-nfe-for-woocommerce' ) );
+		$this->render_panel();
 		echo '</td></tr></tbody></table>';
 
 		$this->render_button( self::DISCONNECT, __( 'Disconnect', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
+	}
+
+	/**
+	 * Shows whether the store is in the panel and what failed.
+	 */
+	private function render_panel(): void {
+		$account  = $this->accounts->get();
+		$failures = array_filter( array( self::describe_panel( $account['panel_error'] ), self::describe_webhook( $account['webhook_error'] ) ) );
+
+		if ( $account['listed'] ) {
+			printf( '<p>%s</p>', esc_html__( 'The store is listed in the integrations of the company.', 'stackin-nfe-for-woocommerce' ) );
+			$this->render_button( self::OPEN_PANEL, __( 'Open in the Stackin panel', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
+		} elseif ( array() === $failures ) {
+			$failures[] = __( 'The store is not in the integrations of the company yet.', 'stackin-nfe-for-woocommerce' );
+		}
+
+		foreach ( $failures as $failure ) {
+			printf( '<p><strong>%s</strong></p>', esc_html( $failure ) );
+		}
+
+		if ( array() !== $failures ) {
+			$this->render_button( self::SYNC, __( 'Try again', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
+		}
+	}
+
+	/**
+	 * Text of a failure to list the store.
+	 *
+	 * @param string $code One of the constants of Panel, or empty.
+	 */
+	private static function describe_panel( string $code ): string {
+		return match ( $code ) {
+			''                     => '',
+			Panel::OWNED_ELSEWHERE => __( 'This store is connected to another Stackin company. Connect to that company again, use Disconnect here, and then connect to the new one.', 'stackin-nfe-for-woocommerce' ),
+			Panel::ANOTHER_APP     => __( 'This store was listed by another connected app of the company. Disconnect that app at Stackin first.', 'stackin-nfe-for-woocommerce' ),
+			Panel::UNREACHABLE     => __( 'Stackin did not answer when the store was being listed.', 'stackin-nfe-for-woocommerce' ),
+			default                => __( 'Stackin refused to list the store.', 'stackin-nfe-for-woocommerce' ),
+		};
+	}
+
+	/**
+	 * Text of a failure to register the webhook endpoint.
+	 *
+	 * @param string $code One of the constants of Panel, or empty.
+	 */
+	private static function describe_webhook( string $code ): string {
+		return match ( $code ) {
+			''                 => '',
+			Panel::NOT_PUBLIC  => __( 'Stackin cannot send notices to this site: it needs a public address with HTTPS.', 'stackin-nfe-for-woocommerce' ),
+			Panel::UNREACHABLE => __( 'Stackin did not answer when the address for its notices was being registered.', 'stackin-nfe-for-woocommerce' ),
+			default            => __( 'Stackin refused the address for its notices.', 'stackin-nfe-for-woocommerce' ),
+		};
 	}
 
 	/**
@@ -390,7 +500,7 @@ final class SettingsTab {
 
 		delete_transient( self::NOTICE_PREFIX . get_current_user_id() );
 
-		$is_success = in_array( $notice['code'], array( self::CONNECTED, self::DISCONNECTED ), true );
+		$is_success = in_array( $notice['code'], array( self::CONNECTED, self::DISCONNECTED, self::SYNCED ), true );
 		$text       = self::describe_notice( (string) $notice['code'] );
 
 		if ( '' !== $notice['detail'] ) {
@@ -409,7 +519,13 @@ final class SettingsTab {
 		return match ( $code ) {
 			self::CONNECTED                 => __( 'The store is connected to Stackin.', 'stackin-nfe-for-woocommerce' ),
 			self::DISCONNECTED              => __( 'The store is disconnected from Stackin.', 'stackin-nfe-for-woocommerce' ),
+			self::SYNCED                    => __( 'The store is registered in the Stackin panel.', 'stackin-nfe-for-woocommerce' ),
+			self::NOT_SYNCED                => __( 'The registration in the Stackin panel failed again. The reason is below.', 'stackin-nfe-for-woocommerce' ),
 			self::NOT_REVOKED               => __( 'The store is disconnected, but Stackin did not confirm that it ended the access. Remove this store from the connected apps at app.stackin.io.', 'stackin-nfe-for-woocommerce' ),
+			self::SYNC_BUSY                 => __( 'The store is already being registered in the Stackin panel. Reload this page in a minute.', 'stackin-nfe-for-woocommerce' ),
+			self::NOT_REMOVED               => __( 'The store is disconnected, but Stackin did not confirm that it left the integrations of the company. To remove it, connect to the same company again and then disconnect.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::NOT_LISTED     => __( 'The store is not in the integrations of the company any more. List it again below.', 'stackin-nfe-for-woocommerce' ),
+			ConnectionError::PANEL_REFUSED  => __( 'Stackin refused to open this store in the panel.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::NOT_SAVED      => __( 'The database of the store did not save the change. Try again.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::DENIED         => __( 'The connection was not approved on Stackin.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::INVALID_STATE  => __( 'The answer does not belong to a connection you started, or it took too long. Connect again.', 'stackin-nfe-for-woocommerce' ),
@@ -435,7 +551,22 @@ final class SettingsTab {
 			$this->leave( $error->reason, $error->detail );
 		}
 
+		$this->panel->sync();
 		$this->leave( self::CONNECTED );
+	}
+
+	/**
+	 * Leaves to a page of Stackin.
+	 *
+	 * @param string $url Address of the page.
+	 */
+	private function go_to( string $url ): never {
+		add_filter(
+			'allowed_redirect_hosts',
+			static fn ( array $hosts ): array => array_merge( $hosts, array( (string) wp_parse_url( OAuthServer::URL, PHP_URL_HOST ), Panel::HOST ) )
+		);
+		wp_safe_redirect( $url );
+		exit;
 	}
 
 	/**

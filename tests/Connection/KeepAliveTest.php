@@ -23,7 +23,7 @@ final class KeepAliveTest extends WP_UnitTestCase {
 	 */
 	public function test_follows_the_connection(): void {
 		$kit  = new ConnectionKit();
-		$keep = new KeepAlive( $kit->store, $kit->api );
+		$keep = new KeepAlive( $kit->store, $kit->panel );
 
 		$keep->schedule();
 		$this->assertFalse( $this->is_scheduled() );
@@ -38,7 +38,7 @@ final class KeepAliveTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The run renews an expired pair, and a failure does not break the schedule.
+	 * The run renews an expired pair, and a failure of the panel does not break the schedule.
 	 */
 	public function test_renews_the_pair(): void {
 		$kit = new ConnectionKit();
@@ -52,7 +52,7 @@ final class KeepAliveTest extends WP_UnitTestCase {
 			)
 		)->will_answer( 503, array( 'detail' => 'down' ) );
 
-		( new KeepAlive( $kit->store, $kit->api ) )->run();
+		( new KeepAlive( $kit->store, $kit->panel ) )->run();
 
 		$this->assertSame( 'refresh-2', $kit->store->get()?->refresh_token );
 	}

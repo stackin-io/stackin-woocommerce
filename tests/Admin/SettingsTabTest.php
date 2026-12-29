@@ -156,6 +156,41 @@ final class SettingsTabTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Connecting also registers the store in the panel, and the tab shows what failed there.
+	 */
+	public function test_registers_in_the_panel_after_connecting(): void {
+		$kit = new ConnectionKit( 'key-secret' );
+		$tab = $this->tab( $kit );
+		$kit->stackin
+			->will_answer( 200, ConnectionKit::companies() )
+			->will_answer( 409, array( 'detail' => array( 'code' => 'integration_owned_elsewhere' ) ) )
+			->will_answer( 200, ConnectionKit::readiness() );
+		$_REQUEST['stackin_nonce'] = wp_create_nonce( SettingsTab::CONNECT_KEY );
+
+		$this->redirect_of( array( $tab, 'handle_connect_key' ) );
+
+		$html = get_echo( array( $tab, 'render' ) );
+		$this->assertStringContainsString( 'connected to another Stackin company', $html );
+		$this->assertStringContainsString( 'stackin_sync', $html );
+		$this->assertStringNotContainsString( 'stackin_open_panel', $html );
+	}
+
+	/**
+	 * The panel opens with the one-time code.
+	 */
+	public function test_opens_the_panel(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		$kit->stackin->will_answer( 201, array( 'code' => 'one/time' ) );
+		$_REQUEST['stackin_nonce'] = wp_create_nonce( SettingsTab::OPEN_PANEL );
+
+		$this->assertSame(
+			'https://app.stackin.io/integrations/connect?code=one%2Ftime',
+			$this->redirect_of( array( $this->tab( $kit ), 'handle_open_panel' ) )
+		);
+	}
+
+	/**
 	 * A forged callback goes back to the tab, which says so once.
 	 */
 	public function test_reports_a_forged_callback(): void {
@@ -218,6 +253,8 @@ final class SettingsTabTest extends WP_UnitTestCase {
 			'connect key' => array( 'handle_connect_key', SettingsTab::CONNECT_KEY ),
 			'disconnect'  => array( 'handle_disconnect', SettingsTab::DISCONNECT ),
 			'same store'  => array( 'handle_same_store', SettingsTab::SAME_STORE ),
+			'sync'        => array( 'handle_sync', SettingsTab::SYNC ),
+			'open panel'  => array( 'handle_open_panel', SettingsTab::OPEN_PANEL ),
 			'callback'    => array( 'handle_callback', '' ),
 		);
 	}
@@ -228,7 +265,7 @@ final class SettingsTabTest extends WP_UnitTestCase {
 	 * @param ConnectionKit $kit Connection classes.
 	 */
 	private function tab( ConnectionKit $kit ): SettingsTab {
-		return new SettingsTab( $kit->store, $kit->authorization, $kit->api );
+		return new SettingsTab( $kit->store, $kit->authorization, $kit->api, $kit->panel, $kit->accounts );
 	}
 
 	/**
