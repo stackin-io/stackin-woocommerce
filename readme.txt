@@ -4,7 +4,7 @@ Tags: nfe, nota fiscal, invoice, brazil, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ In WooCommerce > Settings > Stackin you connect the store to one Stackin company
 
 Once the store is connected, the checkout asks a buyer in Brazil for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. A setting makes the CPF or CNPJ optional. The answers are kept in your store, in the order and in the account of the customer, and go to Stackin only in the request that issues the NF-e.
 
-The first time a product is sold, the plugin adds it to the catalog of your company at Stackin, without any fiscal code. You fill in the NCM and the CFOP there. Until then its orders wait: the plugin never guesses a fiscal code.
+The first time a product is sold, the plugin adds it to the catalog of your company at Stackin, without any fiscal code. You fill in the NCM and the CFOP there; a CFOP with only its last three digits, such as 102, works for buyers in any state. Until then its orders wait: the plugin never guesses a fiscal code.
 
 The orders created or changed while the store is connected appear in the Stackin panel with their number, their status and what is missing.
 
@@ -106,10 +106,19 @@ The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stacki
 
 == Upgrade Notice ==
 
+= 0.2.0 =
+It now issues the NF-e of each order when it is paid. To issue only by hand, choose it in WooCommerce > Settings > Stackin before the next sale.
+
 = 0.1.0 =
 First version. It connects the store and does not issue invoices.
 
 == Changelog ==
+
+= 0.2.0 =
+* Issues the NF-e when the order is paid, without issuing the same order twice.
+* Issue NF-e now and Try the NF-e again, in the order and in the list of orders.
+* Orders that wait say what is missing, and are tried again for about two days.
+* New products enter the catalog of the company at Stackin.
 
 = 0.1.0 =
 * Development version: plugin foundation, connection to Stackin, the fiscal fields of the checkout and the orders in the Stackin panel.

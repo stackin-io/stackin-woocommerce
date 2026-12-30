@@ -39,7 +39,7 @@ final class ReasonText {
 			/* translators: %s: list of address fields. */
 			HeldOrder::ADDRESS_TOO_LONG           => sprintf( __( 'An NF-e takes up to 60 characters in each of these fields: %s. Shorten them in the order.', 'stackin-nfe-for-woocommerce' ), self::fields( $state->details ) ),
 			/* translators: %s: list of products. */
-			HeldOrder::PRODUCT_NOT_CLASSIFIED     => sprintf( __( 'These products lack a fiscal classification at Stackin: %s. Fill it in Products and services, at app.stackin.io.', 'stackin-nfe-for-woocommerce' ), $details ),
+			HeldOrder::PRODUCT_NOT_CLASSIFIED     => sprintf( __( 'These products lack a fiscal classification at Stackin: %s. Fill in the NCM and the CFOP in Products and services, at app.stackin.io. A CFOP with only its last three digits, such as 102, works for buyers in any state.', 'stackin-nfe-for-woocommerce' ), $details ),
 			/* translators: %s: list of products. */
 			HeldOrder::PRODUCT_INACTIVE           => sprintf( __( 'These products are deactivated at Stackin: %s. Reactivate them in Products and services, at app.stackin.io.', 'stackin-nfe-for-woocommerce' ), $details ),
 			/* translators: %s: list of products. */
@@ -65,6 +65,7 @@ final class ReasonText {
 			HeldOrder::COMPANY_NOT_READY          => __( 'The company cannot issue NF-e yet. WooCommerce > Settings > Stackin shows what is missing.', 'stackin-nfe-for-woocommerce' ),
 			HeldOrder::TAX_REGIME_UNSUPPORTED     => __( 'The plugin issues only for companies of the Simples Nacional and the MEI.', 'stackin-nfe-for-woocommerce' ),
 			ApiOutcome::ITEM_REFUSED              => __( 'Stackin refused a product of the order. Correct it in Products and services, at app.stackin.io.', 'stackin-nfe-for-woocommerce' ),
+			ApiOutcome::CFOP_REFUSED              => __( 'The CFOP of a product does not fit the state of the buyer. In Products and services, at app.stackin.io, keep only its last three digits, such as 102, and Stackin completes it for each destination.', 'stackin-nfe-for-woocommerce' ),
 			ApiOutcome::SEFAZ_REJECTED            => __( 'The SEFAZ rejected the NF-e.', 'stackin-nfe-for-woocommerce' ),
 			ApiOutcome::REFUSED                   => __( 'Stackin refused the request.', 'stackin-nfe-for-woocommerce' ),
 			ApiOutcome::KEY_REUSED                => __( 'Stackin already received another request for this order, and no NF-e of it was found.', 'stackin-nfe-for-woocommerce' ),
