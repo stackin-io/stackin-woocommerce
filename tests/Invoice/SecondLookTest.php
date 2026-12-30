@@ -11,6 +11,7 @@ namespace Stackin\WooCommerce\Tests\Invoice;
 
 use ActionScheduler_Store;
 use Stackin\WooCommerce\Invoice\InvoiceState;
+use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Invoice\SecondLook;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\OrderFactory;
@@ -190,6 +191,55 @@ final class SecondLookTest extends WP_UnitTestCase {
 		$this->look->run();
 
 		$this->assertSame( 'tax_id_missing', $this->state( $order )->reason );
+	}
+
+	/**
+	 * A run comes at the earliest time that any order needs.
+	 */
+	public function test_keeps_the_earliest_run(): void {
+		SecondLook::unschedule();
+		SecondLook::schedule( time() + 7200 );
+		SecondLook::schedule( time() + 600 );
+		SecondLook::schedule( time() + 3600 );
+
+		$this->assertEqualsWithDelta( time() + 600, as_next_scheduled_action( SecondLook::HOOK ), 5 );
+		SecondLook::unschedule();
+		$this->assertFalse( as_has_scheduled_action( SecondLook::HOOK ) );
+	}
+
+	/**
+	 * An order of another company or environment leaves the look, so it takes no place from the others.
+	 */
+	public function test_drops_an_order_of_another_connection(): void {
+		$order = $this->waiting_order();
+		$this->state( $order )->with( array( 'environment' => 'production' ) )->save( $order );
+		as_unschedule_all_actions( SecondLook::HOOK );
+
+		$this->look->run();
+
+		$order->read_meta_data( true );
+		$this->assertSame( '', $order->get_meta( InvoiceState::LOOK_META ) );
+		$this->assertFalse( as_has_scheduled_action( SecondLook::HOOK ) );
+	}
+
+	/**
+	 * After the store starts to issue only by hand, a held order waits for a click too.
+	 */
+	public function test_stops_when_the_store_issues_by_hand(): void {
+		$order = $this->waiting_order();
+		update_option( IssueSettings::TRIGGER_OPTION, IssueSettings::MANUAL );
+
+		$this->look->run();
+
+		$this->assertSame( array(), $this->kit->stackin->requests() );
+		$this->assertSame( 0, $this->state( $order )->next_attempt_at );
+
+		$this->prepare();
+		$this->kit->invoices->run( $order->get_id(), true );
+		$this->due( $order );
+		$this->prepare();
+		$this->look->run();
+		$this->assertSame( 0, $this->kit->stackin->pending(), 'What the merchant asked for is looked at again.' );
 	}
 
 	/**

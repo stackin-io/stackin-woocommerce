@@ -58,6 +58,7 @@ final class InvoiceState {
 	 * @param string       $message         Text of Stackin about the reason.
 	 * @param string       $fix_url         Page of Stackin that solves it.
 	 * @param int          $looks           How many times the plugin looked again by itself at what the merchant has to correct.
+	 * @param string       $asked_for       How the order was when the merchant asked for its NF-e, empty when nobody did.
 	 * @param int          $next_attempt_at When the plugin works on the order again, zero for never.
 	 */
 	public function __construct(
@@ -79,6 +80,7 @@ final class InvoiceState {
 		public readonly string $message = '',
 		public readonly string $fix_url = '',
 		public readonly int $looks = 0,
+		public readonly string $asked_for = '',
 		public readonly int $next_attempt_at = 0
 	) {}
 
@@ -113,6 +115,52 @@ final class InvoiceState {
 		}
 
 		$order->save_meta_data();
+	}
+
+	/**
+	 * The same state after the merchant asks for the NF-e.
+	 *
+	 * @param WC_Order $order Order.
+	 */
+	public function asked( WC_Order $order ): self {
+		return $this->with(
+			array(
+				'asked_for' => self::situation( $order ),
+				'looks'     => 0,
+			)
+		);
+	}
+
+	/**
+	 * Whether the merchant asked for the NF-e of the order as it is now. A payment or a refund after that needs another click.
+	 *
+	 * @param WC_Order $order Order.
+	 */
+	public function is_asked( WC_Order $order ): bool {
+		return self::situation( $order ) === $this->asked_for;
+	}
+
+	/**
+	 * Payment and refunds of an order.
+	 *
+	 * @param WC_Order $order Order.
+	 */
+	private static function situation( WC_Order $order ): string {
+		return ( $order->is_paid() ? 'paid' : 'unpaid' ) . ':' . Money::cents( $order->get_total_refunded() );
+	}
+
+	/**
+	 * Takes an order out of the second look when its time came and nothing was done about it.
+	 *
+	 * @param WC_Order $order Order.
+	 */
+	public static function drop_look( WC_Order $order ): void {
+		$look_at = (int) $order->get_meta( self::LOOK_META );
+
+		if ( $look_at > 0 && $look_at <= time() ) {
+			$order->delete_meta_data( self::LOOK_META );
+			$order->save_meta_data();
+		}
 	}
 
 	/**

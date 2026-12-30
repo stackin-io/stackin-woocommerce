@@ -37,6 +37,7 @@ final class Issuer {
 
 	private const SEND_TIMEOUT = 45;
 	private const DELAYS       = array( 15, 30, 60, 120, 240 );
+	private const OPEN         = array( InvoiceState::ISSUING, InvoiceState::NEEDS_SUPPORT );
 	private const LOOKS        = 8;
 	private const LOOK_DELAY   = 10;
 	private const FIRST_LOOK   = 30;
@@ -99,9 +100,14 @@ final class Issuer {
 	 */
 	public function accepts( WC_Order $order, Connection $connection ): bool {
 		$state = InvoiceState::of( $order );
+
+		if ( null !== $state && self::is_kept_elsewhere( $state, $connection ) ) {
+			return false;
+		}
+
 		$state = null !== $state && $state->belongs_to( $connection ) ? $state : $this->first_state( $order, $connection );
 
-		return in_array( $state->status, array( InvoiceState::ISSUING, InvoiceState::NEEDS_SUPPORT ), true ) || $this->may_start( $order, $state, true );
+		return in_array( $state->status, self::OPEN, true ) || $this->may_start( $order, $state, true );
 	}
 
 	/**
@@ -115,26 +121,36 @@ final class Issuer {
 		$state = InvoiceState::of( $order ) ?? $this->first_state( $order, $connection );
 
 		if ( ! $state->belongs_to( $connection ) ) {
-			if ( ! $is_manual ) {
+			if ( ! $is_manual || self::is_kept_elsewhere( $state, $connection ) ) {
 				return;
 			}
 
 			$state = new InvoiceState( $connection->company_id, $connection->environment, $state->reference, attempt: $state->attempt + 1 );
 		}
 
-		if ( InvoiceState::ISSUING === $state->status || InvoiceState::NEEDS_SUPPORT === $state->status ) {
+		$state = $is_manual ? $state->asked( $order ) : $state;
+
+		if ( in_array( $state->status, self::OPEN, true ) ) {
 			if ( $is_manual || $state->next_attempt_at <= time() ) {
 				$this->resume( $order, $state );
 			}
-
-			return;
-		}
-
-		if ( $this->may_start( $order, $state, $is_manual ) ) {
-			$this->start( $order, $is_manual ? $state->with( array( 'looks' => 0 ) ) : $state, $connection, $is_manual );
-		} elseif ( $state->waits_for_fix() ) {
+		} elseif ( $this->may_start( $order, $state, $is_manual ) ) {
+			$this->start( $order, $state, $connection );
+		} elseif ( $state->next_attempt_at > 0 ) {
 			$state->with( array( 'next_attempt_at' => 0 ) )->save( $order );
 		}
+	}
+
+	/**
+	 * Whether the order has, or may have, an NF-e with fiscal value that this connection cannot see.
+	 *
+	 * @param InvoiceState $state      State of its NF-e.
+	 * @param Connection   $connection Connection in force.
+	 */
+	private static function is_kept_elsewhere( InvoiceState $state, Connection $connection ): bool {
+		return ! $state->belongs_to( $connection )
+			&& Connection::PRODUCTION === $state->environment
+			&& in_array( $state->status, array( InvoiceState::AUTHORIZED, ...self::OPEN ), true );
 	}
 
 	/**
@@ -171,7 +187,7 @@ final class Issuer {
 	}
 
 	/**
-	 * Whether a new request may leave. What was started by a click goes on in a store that does not issue by itself.
+	 * Whether a new request may leave. A click is good until the order is paid or refunded, also in a store that does not issue by itself.
 	 *
 	 * @param WC_Order     $order     Order.
 	 * @param InvoiceState $state     State of its NF-e.
@@ -182,9 +198,15 @@ final class Issuer {
 			return false;
 		}
 
-		$is_wanted = IssueSettings::is_automatic() || $state->tries > 0 || $state->attempt > 1 || $state->looks > 0;
+		if ( $is_manual ) {
+			return true;
+		}
 
-		return $is_manual || ( $is_wanted && $order->is_paid() && ( $state->waits_for_fix() || ! in_array( $state->status, array( InvoiceState::REJECTED, InvoiceState::FAILED ), true ) ) );
+		if ( in_array( $state->status, array( InvoiceState::REJECTED, InvoiceState::FAILED ), true ) && ! $state->waits_for_fix() ) {
+			return false;
+		}
+
+		return $state->is_asked( $order ) || ( IssueSettings::is_automatic() && $order->is_paid() );
 	}
 
 	/**
@@ -193,9 +215,8 @@ final class Issuer {
 	 * @param WC_Order     $order      Order.
 	 * @param InvoiceState $state      State of its NF-e.
 	 * @param Connection   $connection Connection in force.
-	 * @param bool         $is_manual  Whether the merchant asked for it.
 	 */
-	private function start( WC_Order $order, InvoiceState $state, Connection $connection, bool $is_manual ): void {
+	private function start( WC_Order $order, InvoiceState $state, Connection $connection ): void {
 		try {
 			if ( $this->look_up( $order, $state ) ) {
 				return;
@@ -207,7 +228,7 @@ final class Issuer {
 			$sale    = $this->reader->read( $order, $account );
 			$items   = $this->catalog->items( $sale->lines, $account, $connection );
 			$mapper  = new OrderMapper( IssueSettings::address_source(), IssueSettings::series() );
-			$body    = array( 'external_reference' => $state->reference ) + $mapper->body( $sale, $items, $is_manual );
+			$body    = array( 'external_reference' => $state->reference ) + $mapper->body( $sale, $items, $state->is_asked( $order ) );
 		} catch ( HeldOrder $held ) {
 			$parts = array(
 				'reason'  => $held->reason,
@@ -219,11 +240,11 @@ final class Issuer {
 
 			return;
 		} catch ( ApiError $error ) {
-			$this->postpone( $order, $state, $is_manual, $error );
+			$this->postpone( $order, $state, $error );
 
 			return;
 		} catch ( ConnectionError | ConnectionFailedError | RuntimeException ) {
-			$this->postpone( $order, $state, $is_manual );
+			$this->postpone( $order, $state );
 
 			return;
 		}
@@ -268,7 +289,9 @@ final class Issuer {
 			return;
 		}
 
-		if ( '' !== $state->invoice_id || '' === $state->body || $order->has_status( array( ...self::BLOCKED, 'refunded' ) ) ) {
+		$is_closed = $order->has_status( self::BLOCKED ) || ( $order->has_status( 'refunded' ) && ! $state->is_asked( $order ) );
+
+		if ( '' !== $state->invoice_id || '' === $state->body || $is_closed ) {
 			$this->wait( $order, $state->with( array( 'tries' => $state->tries + 1 ) ) );
 
 			return;
@@ -366,7 +389,7 @@ final class Issuer {
 	}
 
 	/**
-	 * Why the SEFAZ rejected an NF-e and what to do, or empty when Stackin does not say.
+	 * Why the SEFAZ rejected an NF-e and what to do, or empty when Stackin does not say. An explanation about another NF-e names its buyer, and is left out.
 	 *
 	 * @param string   $invoice_id Id of the invoice.
 	 * @param WC_Order $order      Order.
@@ -380,7 +403,8 @@ final class Issuer {
 
 		$text  = static fn ( string $key ): string => is_string( $found[ $key ] ?? null ) ? trim( $found[ $key ] ) : '';
 		$steps = is_array( $found['steps'] ?? null ) ? array_filter( $found['steps'], 'is_string' ) : array();
-		$parts = array_filter( array( trim( "{$text( 'code' )} {$text( 'message' )}" ), $text( 'explanation' ), ...array_values( $steps ) ) );
+		$about = isset( $found['related'] ) ? '' : $text( 'explanation' );
+		$parts = array_filter( array( trim( "{$text( 'code' )} {$text( 'message' )}" ), $about, ...array_values( $steps ) ) );
 
 		return $this->without_buyer( implode( ' ', $parts ), $order );
 	}
@@ -546,14 +570,12 @@ final class Issuer {
 
 	/**
 	 * Tries again later an order that was not sent, or gives up when Stackin refuses or stays silent.
-	 * What issues only by a click gives up at once, because the next try would not be a click.
 	 *
 	 * @param WC_Order      $order     Order.
 	 * @param InvoiceState  $state     State of its NF-e.
-	 * @param bool          $is_manual Whether the merchant asked for it.
 	 * @param ApiError|null $error     Answer of Stackin, null without one.
 	 */
-	private function postpone( WC_Order $order, InvoiceState $state, bool $is_manual, ?ApiError $error = null ): void {
+	private function postpone( WC_Order $order, InvoiceState $state, ?ApiError $error = null ): void {
 		$this->is_limited = 429 === $error?->statusCode;
 
 		$is_brief = null === $error || $error->statusCode >= 500 || in_array( $error->statusCode, array( 402, 408, 409, 429 ), true );
@@ -569,13 +591,13 @@ final class Issuer {
 			return;
 		}
 
-		if ( $state->waits_for_fix() && ! $is_manual ) {
+		if ( $state->waits_for_fix() && $state->looks > 0 ) {
 			$this->move( $order, self::look_later( $order, $state ) );
 
 			return;
 		}
 
-		$delay = $is_manual && self::needs_click( $order ) ? null : ( self::DELAYS[ $state->tries ] ?? null );
+		$delay = self::DELAYS[ $state->tries ] ?? null;
 		$parts = array( 'reason' => self::UNREACHABLE );
 
 		if ( null === $delay ) {

@@ -13,6 +13,7 @@ use ActionScheduler_Store;
 use RuntimeException;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\KeepAlive;
+use WC_Order;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -57,7 +58,14 @@ final class SecondLook {
 		$pause = count( $due ) < self::BATCH ? self::PAUSE : MINUTE_IN_SECONDS;
 
 		foreach ( $due as $order_id ) {
-			if ( ! $this->jobs->work( $order_id ) ) {
+			$is_open = $this->jobs->work( $order_id );
+			$order   = wc_get_order( $order_id );
+
+			if ( $order instanceof WC_Order ) {
+				InvoiceState::drop_look( $order );
+			}
+
+			if ( ! $is_open ) {
 				$pause = self::PAUSE;
 
 				break;
@@ -79,7 +87,7 @@ final class SecondLook {
 	}
 
 	/**
-	 * Queues the next run, unless one waits. A failure here never reaches who called it: the daily run queues it again.
+	 * Queues the next run, unless an earlier one waits. A failure here never reaches who called it: the daily run queues it again.
 	 *
 	 * @param int $time When it runs.
 	 */
@@ -89,14 +97,21 @@ final class SecondLook {
 				'hook'     => self::HOOK,
 				'group'    => KeepAlive::GROUP,
 				'status'   => ActionScheduler_Store::STATUS_PENDING,
+				'orderby'  => 'date',
+				'order'    => 'ASC',
 				'per_page' => 1,
-			),
-			'ids'
+			)
 		);
 
-		if ( array() !== $waiting ) {
-			return;
+		foreach ( $waiting as $job ) {
+			$date = $job->get_schedule()->get_date();
+
+			if ( null === $date || $date->getTimestamp() <= $time ) {
+				return;
+			}
 		}
+
+		as_unschedule_all_actions( self::HOOK, array(), KeepAlive::GROUP );
 
 		try {
 			as_schedule_single_action( $time, self::HOOK, array(), KeepAlive::GROUP );
