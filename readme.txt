@@ -18,7 +18,7 @@ It works for companies of the Simples Nacional and the MEI that sell goods to bu
 
 In WooCommerce > Settings > Stackin you connect the store to one Stackin company and see its environment and what it still needs to issue an NF-e.
 
-Once the store is connected, the checkout asks a buyer in Brazil for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. A setting makes the CPF or CNPJ optional. The answers stay in your store, in the order and in the account of the customer.
+Once the store is connected, the checkout asks a buyer in Brazil for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. A setting makes the CPF or CNPJ optional. The answers are kept in your store, in the order and in the account of the customer, and go to Stackin only in the request that issues the NF-e.
 
 The first time a product is sold, the plugin adds it to the catalog of your company at Stackin, without any fiscal code. You fill in the NCM and the CFOP there. Until then its orders wait: the plugin never guesses a fiscal code.
 

@@ -75,14 +75,14 @@ final class Issuer {
 	 * @param bool       $is_manual  Whether the merchant asked for it.
 	 */
 	public function issue( WC_Order $order, Connection $connection, bool $is_manual = false ): void {
-		$state = InvoiceState::of( $order ) ?? new InvoiceState( $connection->company_id, $connection->environment );
+		$state = InvoiceState::of( $order ) ?? $this->first_state( $order, $connection );
 
 		if ( ! $state->belongs_to( $connection ) ) {
 			if ( ! $is_manual ) {
 				return;
 			}
 
-			$state = new InvoiceState( $connection->company_id, $connection->environment, attempt: $state->attempt + 1 );
+			$state = new InvoiceState( $connection->company_id, $connection->environment, $state->reference, attempt: $state->attempt + 1 );
 		}
 
 		if ( InvoiceState::ISSUING === $state->status || InvoiceState::NEEDS_SUPPORT === $state->status ) {
@@ -96,6 +96,16 @@ final class Issuer {
 		if ( $this->may_start( $order, $state, $is_manual ) ) {
 			$this->start( $order, $state, $connection, $is_manual );
 		}
+	}
+
+	/**
+	 * State of an order that nothing was done about.
+	 *
+	 * @param WC_Order   $order      Order.
+	 * @param Connection $connection Connection in force.
+	 */
+	public function first_state( WC_Order $order, Connection $connection ): InvoiceState {
+		return new InvoiceState( $connection->company_id, $connection->environment, OrderReader::reference( $this->accounts->get()['id'], $order->get_id() ) );
 	}
 
 	/**
@@ -158,7 +168,7 @@ final class Issuer {
 			$sale    = $this->reader->read( $order, $account );
 			$items   = $this->catalog->items( $sale->lines, $account, $connection );
 			$mapper  = new OrderMapper( IssueSettings::address_source(), IssueSettings::series() );
-			$body    = $mapper->body( $sale, $items, $is_manual );
+			$body    = array( 'external_reference' => $state->reference ) + $mapper->body( $sale, $items, $is_manual );
 		} catch ( HeldOrder $held ) {
 			$parts = array(
 				'reason'  => $held->reason,
@@ -184,7 +194,6 @@ final class Issuer {
 			InvoiceState::ISSUING,
 			array(
 				'is_sent' => true,
-				'sent_at' => time(),
 				'tries'   => 0,
 				'body'    => $this->cipher->encrypt( (string) wp_json_encode( $body ) ),
 			)
@@ -211,7 +220,7 @@ final class Issuer {
 				return;
 			}
 		} catch ( ApiError | ConnectionError | ConnectionFailedError | RuntimeException ) {
-			$this->wait( $order, $state->with( array( 'tries' => $state->tries + 1 ) ) );
+			$this->wait( $order, self::unanswered( $state )->with( array( 'tries' => $state->tries + 1 ) ) );
 
 			return;
 		}
@@ -237,7 +246,7 @@ final class Issuer {
 	 */
 	private function send( WC_Order $order, InvoiceState $state ): void {
 		$body = json_decode( (string) $this->cipher->decrypt( $state->body ), true );
-		$key  = $this->reference( $order ) . ":{$state->attempt}";
+		$key  = "{$state->reference}:{$state->attempt}";
 
 		if ( ! is_array( $body ) ) {
 			$this->move( $order, $state->to( InvoiceState::NEEDS_SUPPORT, array( 'reason' => self::NOT_ANSWERED ) ) );
@@ -247,6 +256,7 @@ final class Issuer {
 
 		$state = $state->with(
 			array(
+				'sent_at'         => time(),
 				'tries'           => $state->tries + 1,
 				'next_attempt_at' => time() + self::DELAYS[ min( $state->tries, count( self::DELAYS ) - 1 ) ] * MINUTE_IN_SECONDS,
 			)
@@ -260,7 +270,7 @@ final class Issuer {
 
 			return;
 		} catch ( ConnectionError | ConnectionFailedError | RuntimeException ) {
-			$this->wait( $order, $state );
+			$this->wait( $order, self::unanswered( $state ) );
 
 			return;
 		}
@@ -319,7 +329,7 @@ final class Issuer {
 	 * @return bool Whether the state of the NF-e is known now.
 	 */
 	private function look_up( WC_Order $order, InvoiceState $state ): bool {
-		$reference = $this->reference( $order );
+		$reference = $state->reference;
 		$rows      = $this->api->call( InvoiceClient::class, static fn ( InvoiceClient $client ): array => $client->by_reference( $reference ) );
 		$is_open   = InvoiceState::ISSUING === $state->status || InvoiceState::NEEDS_SUPPORT === $state->status;
 
@@ -530,12 +540,17 @@ final class Issuer {
 	}
 
 	/**
-	 * Reference of an order at Stackin.
+	 * The state after a silence, which replaces what the last answer said.
 	 *
-	 * @param WC_Order $order Order.
+	 * @param InvoiceState $state State of its NF-e.
 	 */
-	private function reference( WC_Order $order ): string {
-		return OrderReader::reference( $this->accounts->get()['id'], $order->get_id() );
+	private static function unanswered( InvoiceState $state ): InvoiceState {
+		return $state->with(
+			array(
+				'reason'  => ApiOutcome::NO_ANSWER,
+				'message' => '',
+			)
+		);
 	}
 
 	/**

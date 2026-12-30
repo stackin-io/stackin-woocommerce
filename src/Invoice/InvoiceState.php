@@ -39,11 +39,12 @@ final class InvoiceState {
 	 *
 	 * @param string       $company_id      Company the state belongs to.
 	 * @param string       $environment     Environment the state belongs to.
+	 * @param string       $reference       Reference of the order at Stackin. It stays when the store gets another id there.
 	 * @param string       $status          One of the class constants.
 	 * @param int          $attempt         Number in the key of the request. It changes only for another NF-e.
 	 * @param int          $tries           How many times the current step got no answer.
 	 * @param bool         $is_sent         Whether a request left with the key of this attempt.
-	 * @param int          $sent_at         When the request first left.
+	 * @param int          $sent_at         When the request last left.
 	 * @param string       $body            Encrypted request, kept only while it may be sent again.
 	 * @param string       $invoice_id      Id of the invoice at Stackin.
 	 * @param string       $access_key      Access key of the NF-e.
@@ -58,6 +59,7 @@ final class InvoiceState {
 	public function __construct(
 		public readonly string $company_id,
 		public readonly string $environment,
+		public readonly string $reference,
 		public readonly string $status = self::RECEIVED,
 		public readonly int $attempt = 1,
 		public readonly int $tries = 0,
@@ -83,11 +85,11 @@ final class InvoiceState {
 	public static function of( WC_Order $order ): ?self {
 		$kept = $order->get_meta( self::META );
 
-		if ( ! is_array( $kept ) || empty( $kept['company_id'] ) || ( $kept['order_id'] ?? 0 ) !== $order->get_id() ) {
+		if ( ! is_array( $kept ) || empty( $kept['company_id'] ) || empty( $kept['reference'] ) || ( $kept['order_id'] ?? 0 ) !== $order->get_id() ) {
 			return null;
 		}
 
-		return new self( ...array_intersect_key( $kept, get_object_vars( new self( '', '' ) ) ) );
+		return new self( ...array_intersect_key( $kept, get_object_vars( new self( '', '', '' ) ) ) );
 	}
 
 	/**

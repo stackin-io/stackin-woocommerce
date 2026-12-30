@@ -580,7 +580,8 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 	 */
 	public function test_keeps_the_state_of_another_company(): void {
 		$order = $this->paid();
-		( new InvoiceState( ConnectionKit::COMPANY_ID, Connection::PRODUCTION, InvoiceState::AUTHORIZED, invoice_id: self::INVOICE ) )->save( $order );
+		$order->read_meta_data( true );
+		( new InvoiceState( ConnectionKit::COMPANY_ID, Connection::PRODUCTION, $this->reference( $order ), InvoiceState::AUTHORIZED, invoice_id: self::INVOICE ) )->save( $order );
 
 		$this->kit->invoices->run( $order->get_id() );
 
@@ -628,6 +629,75 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 		$this->kit->invoices->recover();
 
 		$this->assertSame( array( array( $order->get_id() ) ), $this->waiting() );
+	}
+
+	/**
+	 * A paid order whose first job was lost is queued again.
+	 */
+	public function test_recovers_a_lost_first_job(): void {
+		$order = $this->paid();
+		InvoiceJob::unschedule();
+
+		$this->kit->invoices->recover();
+
+		$this->assertSame( array( array( $order->get_id() ) ), $this->waiting() );
+	}
+
+	/**
+	 * A request that is repeated after the store got another id at Stackin keeps its reference and its key.
+	 */
+	public function test_keeps_the_reference_when_the_store_id_changes(): void {
+		$order     = $this->paid();
+		$reference = $this->reference( $order );
+		$this->prepare()->stackin->will_not_answer();
+		$this->kit->invoices->run( $order->get_id() );
+		$this->kit->accounts->update( array( 'id' => 'outra-loja' ) );
+		$this->due( $order );
+		$this->kit->stackin->will_answer( 200, array( 'data' => array() ) )->will_answer_with( 'invoice_issued' );
+
+		$this->kit->invoices->run( $order->get_id() );
+
+		$this->assertSame( array( "{$reference}:1", "{$reference}:1" ), $this->keys() );
+		$this->assertStringContainsString( rawurlencode( $reference ), $this->kit->stackin->requests()[4]->getUri()->getQuery() );
+	}
+
+	/**
+	 * A plan limit followed by a silence is an unknown outcome, not a refusal.
+	 *
+	 * @dataProvider last_answers
+	 *
+	 * @param int|null $last     Status of the last answer, null without one.
+	 * @param string   $expected Status of the order.
+	 */
+	public function test_ends_by_the_last_answer( ?int $last, string $expected ): void {
+		$order = $this->paid();
+		$this->prepare()->stackin->will_answer( 402, array( 'detail' => 'limit' ) );
+		$this->kit->invoices->run( $order->get_id() );
+		$this->assertSame( 'plan_limit', $this->state( $order )->reason );
+
+		$this->state( $order )->with(
+			array(
+				'tries'           => 5,
+				'next_attempt_at' => 0,
+			)
+		)->save( $order );
+		$this->kit->stackin->will_answer( 200, array( 'data' => array() ) );
+		null === $last ? $this->kit->stackin->will_not_answer() : $this->kit->stackin->will_answer( $last, array( 'detail' => 'limit' ) );
+		$this->kit->invoices->run( $order->get_id() );
+
+		$this->assertSame( $expected, $this->state( $order )->status );
+	}
+
+	/**
+	 * Last answers after a plan limit.
+	 *
+	 * @return array<string, array{0: int|null, 1: string}>
+	 */
+	public static function last_answers(): array {
+		return array(
+			'silence' => array( null, 'needs_support' ),
+			'limit'   => array( 402, 'failed' ),
+		);
 	}
 
 	/**

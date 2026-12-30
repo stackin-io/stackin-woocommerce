@@ -73,14 +73,24 @@ final class InvoiceJob {
 	}
 
 	/**
-	 * Queues the NF-e of a paid order, once while it waits.
+	 * Queues the NF-e of a paid order, once while it waits. The state it leaves in the order finds a job that gets lost.
 	 *
 	 * @param int $order_id Id of the order.
 	 */
 	public function order_paid( int $order_id ): void {
-		if ( IssueSettings::is_automatic() && null !== $this->store->get() && ! self::is_waiting( self::HOOK, array( $order_id ) ) ) {
-			self::add( time(), self::HOOK, array( $order_id ) );
+		$connection = $this->store->get();
+
+		if ( null === $connection || ! IssueSettings::is_automatic() || self::is_waiting( self::HOOK, array( $order_id ) ) ) {
+			return;
 		}
+
+		$order = wc_get_order( $order_id );
+
+		if ( $order instanceof WC_Order && null === InvoiceState::of( $order ) ) {
+			$this->issuer->first_state( $order, $connection )->save( $order );
+		}
+
+		self::add( time(), self::HOOK, array( $order_id ) );
 	}
 
 	/**
@@ -115,27 +125,35 @@ final class InvoiceJob {
 	}
 
 	/**
-	 * Queues again the NF-e in progress that lost their jobs, when the plugin was deactivated or the store disconnected.
+	 * Queues again the NF-e that lost their jobs, when the plugin was deactivated or the store disconnected.
 	 */
 	public function recover(): void {
 		if ( null === $this->store->get() ) {
 			return;
 		}
 
-		$orders = wc_get_orders(
-			array(
-				'limit'      => self::BATCH,
-				'return'     => 'ids',
-				'orderby'    => 'date',
-				'order'      => 'DESC',
-				'meta_key'   => InvoiceState::STATUS_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value' => InvoiceState::ISSUING, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-			)
+		$statuses = array(
+			InvoiceState::ISSUING  => array_keys( wc_get_order_statuses() ),
+			InvoiceState::RECEIVED => wc_get_is_paid_statuses(),
 		);
 
-		foreach ( is_array( $orders ) ? $orders : array() as $order_id ) {
-			if ( is_int( $order_id ) && ! self::is_waiting( self::HOOK, array( $order_id ) ) ) {
-				self::add( time(), self::HOOK, array( $order_id ) );
+		foreach ( $statuses as $status => $order_statuses ) {
+			$orders = wc_get_orders(
+				array(
+					'limit'      => self::BATCH,
+					'return'     => 'ids',
+					'orderby'    => 'date',
+					'order'      => 'DESC',
+					'status'     => $order_statuses,
+					'meta_key'   => InvoiceState::STATUS_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_value' => $status, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				)
+			);
+
+			foreach ( is_array( $orders ) ? $orders : array() as $order_id ) {
+				if ( is_int( $order_id ) && ! self::is_waiting( self::HOOK, array( $order_id ) ) ) {
+					self::add( time(), self::HOOK, array( $order_id ) );
+				}
 			}
 		}
 	}
