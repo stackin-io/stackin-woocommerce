@@ -118,8 +118,8 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 
 | Rule | Source | Here |
 |---|---|---|
-| Deactivating stops temporary work and deletes no setting | [Activation / Deactivation Hooks](https://developer.wordpress.org/plugins/plugin-basics/activation-deactivation-hooks/) | `src/Plugin.php` unschedules the daily sync and asks Stackin to take the store out of its panel; the settings stay, and the next activation lists the store again |
-| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which takes the store out of the panel, revokes the connection and deletes the four options; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
+| Deactivating stops temporary work and deletes no setting | [Activation / Deactivation Hooks](https://developer.wordpress.org/plugins/plugin-basics/activation-deactivation-hooks/) | `src/Plugin.php` unschedules the daily sync and the jobs of the orders, and asks Stackin to take the store out of its panel; the settings stay, and the next activation lists the store again |
+| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which takes the store out of the panel, revokes the connection and deletes the seven options; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
 
 ## Privacy
 
@@ -127,7 +127,7 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 |---|---|---|
 | Suggest text for the privacy policy of the site: what is collected and where it is sent | [Suggesting text for the site privacy policy](https://developer.wordpress.org/plugins/privacy/suggesting-text-for-the-site-privacy-policy/) | **Open**: [#18](https://github.com/stackin-io/stackin-woocommerce/issues/18) |
 | Personal data the plugin keeps enters the export and the erasure of WordPress, in pages | [Exporter](https://developer.wordpress.org/plugins/privacy/adding-the-personal-data-exporter-to-your-plugin/), [Eraser](https://developer.wordpress.org/plugins/privacy/adding-the-personal-data-eraser-to-your-plugin/) | **Open**: [#18](https://github.com/stackin-io/stackin-woocommerce/issues/18) |
-| Collect only what is needed, and keep it out of the logs | [Privacy](https://developer.wordpress.org/plugins/privacy/) | The checkout asks only for what an NF-e needs, stores it in the order and in the account, and sends it nowhere; the plugin logs none of it; `AGENTS.md` |
+| Collect only what is needed, and keep it out of the logs | [Privacy](https://developer.wordpress.org/plugins/privacy/) | The checkout asks only for what an NF-e needs, stores it in the order and in the account, and sends it only to issue the NF-e of a paid order. The request that waits for an answer is encrypted in the order and deleted when the outcome is known; the plugin logs none of it; `AGENTS.md` |
 
 ## Translation
 

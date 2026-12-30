@@ -22,7 +22,10 @@ final class HeldOrder extends Exception {
 	public const PENDING_FISCAL_MAP = 'pending_fiscal_map';
 	public const PENDING_TAX_ID     = 'pending_tax_id';
 	public const PENDING_ADDRESS    = 'pending_address';
+	public const FAILED             = 'failed';
 
+	public const COMPANY_NOT_READY          = 'company_not_ready';
+	public const TAX_REGIME_UNSUPPORTED     = 'tax_regime_unsupported';
 	public const TAX_ID_MISSING             = 'tax_id_missing';
 	public const TAX_ID_INVALID             = 'tax_id_invalid';
 	public const STATE_REGISTRATION_INVALID = 'state_registration_invalid';
@@ -52,11 +55,13 @@ final class HeldOrder extends Exception {
 	 * @param string       $status  Status the order waits in.
 	 * @param string       $reason  Why, as one of the class constants.
 	 * @param list<string> $details What is missing or refused: products, codes or names of fields, never what the buyer typed.
+	 * @param string       $fix_url Page of Stackin that solves it, when Stackin names one.
 	 */
 	public function __construct(
 		public readonly string $status,
 		public readonly string $reason,
-		public readonly array $details = array()
+		public readonly array $details = array(),
+		public readonly string $fix_url = ''
 	) {
 		parent::__construct( $reason );
 	}

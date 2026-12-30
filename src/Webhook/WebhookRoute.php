@@ -9,10 +9,13 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce\Webhook;
 
+use Closure;
 use RuntimeException;
 use Stackin\WooCommerce\Connection\Connection;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\DatabaseLock;
+use Stackin\WooCommerce\Invoice\InvoiceJob;
+use Stackin\WooCommerce\Invoice\OrderReader;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 use WP_Error;
@@ -87,12 +90,19 @@ final class WebhookRoute {
 		$envelope   = json_decode( $body, true );
 		$connection = $this->store->get();
 
-		if ( ! is_array( $envelope ) || null === $connection || ! $this->is_for_this_store( $envelope, $connection ) ) {
+		if ( ! is_array( $envelope ) || null === $connection || ! self::is_for_this_company( $envelope, $connection ) ) {
+			return new WP_REST_Response( array( 'status' => 'ignored' ) );
+		}
+
+		$data = is_array( $envelope['data'] ?? null ) ? $envelope['data'] : array();
+		$job  = $this->job( (string) $envelope['event'], $data, $delivery_id, $connection );
+
+		if ( null === $job ) {
 			return new WP_REST_Response( array( 'status' => 'ignored' ) );
 		}
 
 		try {
-			$is_new = $this->lock->hold( static fn (): bool => self::enqueue_once( $signature, $envelope['event'], $delivery_id, $connection->id ) );
+			$is_new = $this->lock->hold( static fn (): bool => self::enqueue_once( $signature, $job ) );
 		} catch ( RuntimeException ) {
 			return new WP_Error( 'stackin_not_queued', __( 'The delivery was not queued. Send it again.', 'stackin-nfe-for-woocommerce' ), array( 'status' => 503 ) );
 		}
@@ -103,38 +113,60 @@ final class WebhookRoute {
 	/**
 	 * Queues a delivery whose signature was not used yet. The id of a delivery is not signed, so it does not tell a replay by itself.
 	 *
-	 * @param string $signature     Value of the Stackin-Signature header, already checked.
-	 * @param string $event         Event of the delivery.
-	 * @param string $delivery_id   Id of the delivery.
-	 * @param string $connection_id Id of the connection in force.
+	 * @param string          $signature Value of the Stackin-Signature header, already checked.
+	 * @param Closure(): bool $job       Queues the work and says whether it is new.
 	 * @return bool Whether the delivery is new.
 	 */
-	private static function enqueue_once( string $signature, string $event, string $delivery_id, string $connection_id ): bool {
+	private static function enqueue_once( string $signature, Closure $job ): bool {
 		$used = self::USED . hash( 'sha256', $signature );
 
 		if ( false !== get_transient( $used ) ) {
 			return false;
 		}
 
-		$is_new = WebhookJob::enqueue( $event, $delivery_id, $connection_id );
+		$is_new = $job();
 		set_transient( $used, '1', 2 * Signature::TOLERANCE );
 
 		return $is_new;
 	}
 
 	/**
-	 * Whether the plugin handles the event and it is about this store, its company and its environment.
+	 * Work of an event about this store, or null for any other one. An invoice event only says which order to look up at Stackin.
+	 *
+	 * @param string                  $event       Event of the delivery.
+	 * @param array<array-key, mixed> $data        Data of the event.
+	 * @param string                  $delivery_id Id of the delivery.
+	 * @param Connection              $connection  Connection in force.
+	 * @return (Closure(): bool)|null
+	 */
+	private function job( string $event, array $data, string $delivery_id, Connection $connection ): ?Closure {
+		$account = $this->accounts->get()['id'];
+
+		if ( Panel::DISCONNECT === $event ) {
+			$is_this_store = self::PROVIDER === ( $data['provider'] ?? null ) && ( $data['external_account_id'] ?? null ) === $account;
+
+			return $is_this_store ? static fn (): bool => WebhookJob::enqueue( $event, $delivery_id, $connection->id ) : null;
+		}
+
+		$reference = is_string( $data['external_reference'] ?? null ) ? $data['external_reference'] : '';
+		$order_id  = (int) substr( $reference, (int) strrpos( $reference, ':' ) + 1 );
+
+		if ( $order_id <= 0 || OrderReader::reference( $account, $order_id ) !== $reference ) {
+			return null;
+		}
+
+		return static fn (): bool => InvoiceJob::enqueue_check( $order_id );
+	}
+
+	/**
+	 * Whether the plugin handles the event and it is about the company and the environment of the store.
 	 *
 	 * @param array<array-key, mixed> $envelope   Signed body.
 	 * @param Connection              $connection Connection in force.
 	 */
-	private function is_for_this_store( array $envelope, Connection $connection ): bool {
-		$data = is_array( $envelope['data'] ?? null ) ? $envelope['data'] : array();
-
+	private static function is_for_this_company( array $envelope, Connection $connection ): bool {
 		return in_array( $envelope['event'] ?? null, Panel::EVENTS, true )
 			&& ( $envelope['company_id'] ?? null ) === $connection->company_id
-			&& ( $envelope['environment'] ?? null ) === $connection->environment
-			&& self::PROVIDER === ( $data['provider'] ?? null )
-			&& ( $data['external_account_id'] ?? null ) === $this->accounts->get()['id'];
+			&& ( $envelope['environment'] ?? null ) === $connection->environment;
 	}
 }

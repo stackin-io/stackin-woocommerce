@@ -31,7 +31,9 @@ final class Panel {
 	public const ROUTE_NAMESPACE = 'stackin/v1';
 	public const ROUTE_PATH      = '/webhook';
 
-	public const EVENTS = array( 'integration.disconnect' );
+	public const DISCONNECT = 'integration.disconnect';
+	public const INVOICES   = array( 'invoice.authorized', 'invoice.rejected', 'invoice.cancelled' );
+	public const EVENTS     = array( self::DISCONNECT, ...self::INVOICES );
 
 	public const OWNED_ELSEWHERE = 'owned_elsewhere';
 	public const ANOTHER_APP     = 'another_app';

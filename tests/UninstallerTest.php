@@ -13,6 +13,7 @@ use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Uninstaller;
@@ -34,6 +35,9 @@ final class UninstallerTest extends WP_UnitTestCase {
 		$kit->stackin->will_answer( 204, array() )->will_answer( 200, array() );
 		update_option( Authorization::CLIENT_OPTION, array( 'client_id' => 'stackin-client' ), false );
 		update_option( FieldRules::REQUIRE_OPTION, 'no' );
+		update_option( IssueSettings::TRIGGER_OPTION, IssueSettings::MANUAL );
+		update_option( IssueSettings::ADDRESS_OPTION, 'shipping' );
+		update_option( IssueSettings::SERIES_OPTION, '2' );
 
 		( new Uninstaller( new OAuthServer(), $kit->store, $kit->panel ) )->run();
 
@@ -42,6 +46,9 @@ final class UninstallerTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( Authorization::CLIENT_OPTION ) );
 		$this->assertFalse( get_option( AccountStore::OPTION ) );
 		$this->assertFalse( get_option( FieldRules::REQUIRE_OPTION ) );
+		$this->assertFalse( get_option( IssueSettings::TRIGGER_OPTION ) );
+		$this->assertFalse( get_option( IssueSettings::ADDRESS_OPTION ) );
+		$this->assertFalse( get_option( IssueSettings::SERIES_OPTION ) );
 		$this->assertSame( 0, $kit->stackin->pending() );
 	}
 

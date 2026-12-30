@@ -47,17 +47,18 @@ final class Api {
 	 * @template R
 	 * @param class-string<C> $client    Class of the SDK client.
 	 * @param Closure(C): R   $operation Makes the request and returns its result.
+	 * @param int             $timeout   Seconds to wait for the answer.
 	 * @return R
 	 * @throws ConnectionError When the store is not connected, or is not any more.
 	 * @throws ApiError When the API refuses the request.
 	 * @throws ConnectionFailedError When the API does not answer.
 	 * @throws RuntimeException When another process holds the lock of the renewal.
 	 */
-	public function call( string $client, Closure $operation ): mixed {
+	public function call( string $client, Closure $operation, int $timeout = self::TIMEOUT ): mixed {
 		try {
-			return $this->attempt( $client, $operation, true );
+			return $this->attempt( $client, $operation, $timeout, true );
 		} catch ( CallAgain ) {
-			return $this->attempt( $client, $operation, false );
+			return $this->attempt( $client, $operation, $timeout, false );
 		}
 	}
 
@@ -84,6 +85,7 @@ final class Api {
 	 * @template R
 	 * @param class-string<C> $client    Class of the SDK client.
 	 * @param Closure(C): R   $operation Makes the request and returns its result.
+	 * @param int             $timeout   Seconds to wait for the answer.
 	 * @param bool            $may_repeat Whether an interrupted renewal asks for another attempt.
 	 * @return R
 	 * @throws ConnectionError When the store is not connected, or is not any more.
@@ -91,7 +93,7 @@ final class Api {
 	 * @throws ApiError When the API refuses the request.
 	 * @throws ConnectionFailedError When the API does not answer.
 	 */
-	private function attempt( string $client, Closure $operation, bool $may_repeat ): mixed {
+	private function attempt( string $client, Closure $operation, int $timeout, bool $may_repeat ): mixed {
 		$connection = $this->store->get();
 
 		if ( null === $connection ) {
@@ -102,7 +104,7 @@ final class Api {
 		$credential = null === $renewal ? $this->store->api_key() : $this->oauth( $connection, $renewal );
 
 		try {
-			return $operation( $this->prepare( new $client( $credential, timeout: self::TIMEOUT, company: $connection->company_id ) ) );
+			return $operation( $this->prepare( new $client( $credential, timeout: $timeout, company: $connection->company_id ) ) );
 		} catch ( ApiError | ConnectionFailedError $error ) {
 			if ( null === $renewal || ! $renewal->failed() ) {
 				throw $error;
