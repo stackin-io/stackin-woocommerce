@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce\Tests\Connection;
 
+use ActionScheduler_Store;
 use Stackin\WooCommerce\Connection\KeepAlive;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use WP_UnitTestCase;
@@ -68,6 +69,38 @@ final class KeepAliveTest extends WP_UnitTestCase {
 		$kit->connect();
 		update_option( 'blogname', 'Loja Dois' );
 		$this->assertTrue( $this->is_scheduled() );
+	}
+
+	/**
+	 * After an update that handles other events the store syncs at once, also when the daily run waits for tomorrow.
+	 */
+	public function test_syncs_new_events_soon(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		$keep = new KeepAlive( $kit->store, $kit->panel );
+		$keep->schedule();
+		$this->assertSame( 1, $this->pending() );
+
+		$kit->accounts->keep_webhook( 'hook-1', 'segredo' );
+		$keep->schedule();
+		$keep->schedule();
+
+		$this->assertSame( 2, $this->pending() );
+	}
+
+	/**
+	 * How many runs wait.
+	 */
+	private function pending(): int {
+		$jobs = as_get_scheduled_actions(
+			array(
+				'hook'   => KeepAlive::HOOK,
+				'status' => ActionScheduler_Store::STATUS_PENDING,
+			),
+			'ids'
+		);
+
+		return count( $jobs );
 	}
 
 	/**

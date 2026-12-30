@@ -21,6 +21,7 @@ use Stackin\WooCommerce\Invoice\InvoiceJob;
 use Stackin\WooCommerce\Invoice\InvoiceState;
 use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Invoice\SecondLook;
+use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Order\OrderState;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\FakeStackin;
@@ -580,6 +581,36 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A click that ends in the same state, or that issues nothing, still reaches the panel, each time with a later moment. The panel waits for that.
+	 */
+	public function test_reports_a_click_that_changes_nothing(): void {
+		$order  = OrderFactory::paid_order( array( array( $this->product, 1 ) ) );
+		$report = new OrderReport( $this->kit->store, $this->kit->api, $this->kit->accounts );
+		$sent   = array();
+
+		foreach ( array( false, true ) as $is_manual ) {
+			$this->finish_jobs( OrderReport::HOOK );
+			$this->prepare();
+			$this->kit->invoices->run( $order->get_id(), $is_manual );
+			$this->assertTrue( as_has_scheduled_action( OrderReport::HOOK, array( $order->get_id() ), 'stackin' ) );
+
+			$this->kit->stackin->will_answer( 200, array() );
+			$report->run( $order->get_id() );
+			$this->assertSame( 0, $this->kit->stackin->pending() );
+			$sent[] = json_decode( (string) array_reverse( $this->kit->stackin->requests() )[0]->getBody(), true );
+		}
+
+		$this->assertSame( array( 'pending_tax_id', 'pending_tax_id' ), array_column( $sent, 'status' ) );
+		$this->assertGreaterThan( $sent[0]['updated_at'], $sent[1]['updated_at'] );
+
+		( new WC_Order( $order->get_id() ) )->update_status( 'cancelled' );
+		$this->finish_jobs( OrderReport::HOOK );
+		$this->kit->invoices->run( $order->get_id(), true );
+
+		$this->assertTrue( as_has_scheduled_action( OrderReport::HOOK, array( $order->get_id() ), 'stackin' ) );
+	}
+
+	/**
 	 * When Stackin is out before anything was sent, the order waits as received and is tried again.
 	 */
 	public function test_waits_for_stackin_before_sending(): void {
@@ -1060,11 +1091,13 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 
 	/**
 	 * Marks every waiting job as done.
+	 *
+	 * @param string $hook Hook of the jobs.
 	 */
-	private function finish_jobs(): void {
+	private function finish_jobs( string $hook = InvoiceJob::HOOK ): void {
 		$jobs = as_get_scheduled_actions(
 			array(
-				'hook'     => InvoiceJob::HOOK,
+				'hook'     => $hook,
 				'status'   => ActionScheduler_Store::STATUS_PENDING,
 				'per_page' => -1,
 			),

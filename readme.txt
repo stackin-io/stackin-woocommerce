@@ -4,7 +4,7 @@ Tags: nfe, nota fiscal, invoice, brazil, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,7 +52,7 @@ Each attempt has a key that Stackin keeps for 24 hours, so a repeated request do
 
 = An order was not issued. Why? =
 
-The note of the order and the Stackin panel say what is missing, such as the CPF, part of the address or the fiscal codes of a product. After you correct it, the plugin tries again by itself for about two days. To try at once, or later, use Issue NF-e now or Try the NF-e again in the actions of the order. Orders with fees, with taxes added by the store, in another currency or for a buyer abroad are never issued by the plugin.
+The note of the order and the Stackin panel say what is missing, such as the CPF, part of the address or the fiscal codes of a product. After you correct it, the plugin tries again by itself for about two days. To try at once, or later, use Issue NF-e now or Try the NF-e again in the actions of the order, or Tentar de novo in the Stackin panel. Orders with fees, with taxes added by the store, in another currency or for a buyer abroad are never issued by the plugin.
 
 = The NF-e takes long to be issued. =
 
@@ -106,6 +106,9 @@ The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stacki
 
 == Upgrade Notice ==
 
+= 0.2.2 =
+Tentar de novo and Emitir agora of the Stackin panel now work in the store.
+
 = 0.2.1 =
 The texts of the plugin now come in Brazilian Portuguese when the language of the site is Português do Brasil.
 
@@ -116,6 +119,10 @@ It now issues the NF-e of each order when it is paid. To issue only by hand, cho
 First version. It connects the store and does not issue invoices.
 
 == Changelog ==
+
+= 0.2.2 =
+* Tentar de novo and Emitir agora in the orders of the Stackin panel reach the store, which tries the NF-e and answers the panel also when nothing changed.
+* A notice of Stackin starts the background work at once, also in a store with few visits.
 
 = 0.2.1 =
 * Brazilian Portuguese translation inside the plugin: settings, checkout fields, order actions, notices and the reasons an order waits. It is used when the language of the site is Português do Brasil.
