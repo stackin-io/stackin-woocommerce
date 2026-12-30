@@ -313,7 +313,7 @@ final class SettingsTab {
 				'default' => IssueSettings::ON_PAYMENT,
 				'options' => array(
 					IssueSettings::ON_PAYMENT => __( 'When the order is paid', 'stackin-nfe-for-woocommerce' ),
-					IssueSettings::MANUAL     => __( 'Never: only show the orders in the Stackin panel', 'stackin-nfe-for-woocommerce' ),
+					IssueSettings::MANUAL     => __( 'Only when I choose Issue NF-e now in the order', 'stackin-nfe-for-woocommerce' ),
 				),
 			),
 			array(

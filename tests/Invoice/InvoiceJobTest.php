@@ -20,6 +20,7 @@ use Stackin\WooCommerce\Invoice\HeldOrder;
 use Stackin\WooCommerce\Invoice\InvoiceJob;
 use Stackin\WooCommerce\Invoice\InvoiceState;
 use Stackin\WooCommerce\Invoice\IssueSettings;
+use Stackin\WooCommerce\Invoice\SecondLook;
 use Stackin\WooCommerce\Order\OrderState;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\FakeStackin;
@@ -356,7 +357,7 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 					'invoice_id' => self::INVOICE,
 				),
 			)
-		);
+		)->will_answer( 409, array( 'detail' => 'x' ) );
 		$this->kit->invoices->run( $order->get_id() );
 
 		$state = $this->state( $order );
@@ -372,6 +373,32 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 
 		$this->assertSame( $this->reference( $order ) . ':2', $this->keys()[1] );
 		$this->assertSame( array( self::INVOICE ), $this->state( $order )->past_ids );
+	}
+
+	/**
+	 * The reason of a rejection is what Stackin explains about it.
+	 */
+	public function test_explains_a_rejection(): void {
+		$order = $this->issued();
+		$this->kit->stackin->will_answer( 200, $this->rows( $order, 'rejected' ) )->will_answer(
+			200,
+			array(
+				'id'          => self::INVOICE,
+				'status'      => 'known',
+				'code'        => '539',
+				'message'     => 'Duplicidade de NF-e.',
+				'explanation' => 'O destinatário Maria Teste já tem a nota.',
+				'steps'       => array( 'Confira o número.', 'Emita de novo.' ),
+			)
+		);
+
+		$this->kit->invoices->check( $order->get_id() );
+
+		$this->assertStringContainsString( '/invoices/' . self::INVOICE . '/rejection', $this->kit->stackin->requests()[5]->getUri()->getPath() );
+		$this->assertSame( '539 Duplicidade de NF-e. O destinatário *** já tem a nota. Confira o número. Emita de novo.', $this->state( $order )->message );
+		$report = $this->report( $order );
+		$this->assertSame( array( 'rejected', 'sefaz_rejected' ), array( $report['status'], $report['reason_code'] ) );
+		$this->assertStringContainsString( 'Emita de novo. To try again', $report['reason_message'] );
 	}
 
 	/**
@@ -406,6 +433,7 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 		$state = $this->state( $order );
 		$this->assertSame( array( $expected, $reason ), array( $state->status, $state->reason ) );
 		$this->assertSame( array(), $this->waiting() );
+		$this->assertSame( 'pending_fiscal_map' === $expected, as_has_scheduled_action( SecondLook::HOOK ) );
 	}
 
 	/**

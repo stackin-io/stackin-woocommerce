@@ -75,7 +75,9 @@ final class OrderState {
 
 			$status = InvoiceState::NEEDS_SUPPORT === $invoice->status ? InvoiceState::FAILED : $invoice->status;
 		} elseif ( $waits && self::RECEIVED === $status ) {
-			$status = InvoiceState::AWAITING_MANUAL;
+			$status  = InvoiceState::AWAITING_MANUAL;
+			$reason  = array( 'waits_for_click', __( 'The store issues only when someone asks. Choose Issue NF-e now in the actions of the order.', 'stackin-nfe-for-woocommerce' ) );
+			$fix_url = $order->get_edit_order_url();
 		}
 
 		return array(

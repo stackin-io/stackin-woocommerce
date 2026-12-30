@@ -81,7 +81,30 @@ final class ReasonText {
 			default                               => '',
 		};
 
-		return trim( "{$text} {$state->message}" );
+		return trim( "{$text} {$state->message} " . self::next_step( $state ) );
+	}
+
+	/**
+	 * What to do in the store once the reason is solved, or empty when the plugin goes on by itself or cannot go on.
+	 *
+	 * @param InvoiceState $state State of the NF-e.
+	 */
+	private static function next_step( InvoiceState $state ): string {
+		if ( HeldOrder::HAS_REFUNDS === $state->reason ) {
+			return __( 'To issue it for the whole order anyway, choose Issue NF-e now in the actions of the order.', 'stackin-nfe-for-woocommerce' );
+		}
+
+		if ( $state->waits_for_fix() && $state->next_attempt_at > 0 ) {
+			return __( 'The plugin looks again by itself for about two days.', 'stackin-nfe-for-woocommerce' );
+		}
+
+		if ( $state->waits_for_fix() || in_array( $state->reason, self::IN_ORDER, true ) ) {
+			return __( 'Once it is solved, choose the NF-e in the actions of the order.', 'stackin-nfe-for-woocommerce' );
+		}
+
+		$can_try = in_array( $state->status, array( InvoiceState::REJECTED, InvoiceState::FAILED ), true ) && HeldOrder::TAX_REGIME_UNSUPPORTED !== $state->reason;
+
+		return $can_try ? __( 'To try again, choose Try the NF-e again in the actions of the order.', 'stackin-nfe-for-woocommerce' ) : '';
 	}
 
 	/**
