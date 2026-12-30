@@ -61,6 +61,7 @@ final class PanelTest extends WP_UnitTestCase {
 		$this->assertSame( Panel::EVENTS, $endpoint['events'] );
 		$this->assertSame( 64, strlen( $endpoint['secret'] ) );
 		$this->assertSame( $endpoint['secret'], $kit->accounts->webhook_secret() );
+		$this->assertFalse( $kit->panel->claim_new_events() );
 		$this->assertStringNotContainsString( $endpoint['secret'], (string) wp_json_encode( get_option( AccountStore::OPTION ) ) );
 	}
 
@@ -88,7 +89,19 @@ final class PanelTest extends WP_UnitTestCase {
 
 		$this->assertSame( array(), $kit->panel->sync() );
 		$this->assertSame( 'PATCH', $kit->stackin->requests()[2]->getMethod() );
-		$this->assertSame( '{"events":["integration.disconnect","invoice.authorized","invoice.rejected","invoice.cancelled"]}', (string) $kit->stackin->requests()[2]->getBody() );
+		$this->assertSame( '{"events":["integration.disconnect","integration.order_retry","integration.order_issue","invoice.authorized","invoice.rejected","invoice.cancelled"]}', (string) $kit->stackin->requests()[2]->getBody() );
+	}
+
+	/**
+	 * An update that handles other events is noticed once, and only in a store with an endpoint.
+	 */
+	public function test_notices_new_events_once(): void {
+		$this->assertFalse( ( new ConnectionKit() )->panel->claim_new_events() );
+
+		$kit = $this->registered();
+
+		$this->assertTrue( $kit->panel->claim_new_events() );
+		$this->assertFalse( $kit->panel->claim_new_events() );
 	}
 
 	/**

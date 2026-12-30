@@ -21,6 +21,7 @@ use Stackin\WooCommerce\Invoice\InvoiceJob;
 use Stackin\WooCommerce\Invoice\InvoiceState;
 use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Invoice\SecondLook;
+use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Order\OrderState;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\FakeStackin;
@@ -580,6 +581,32 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A click that ends in the same state, or that issues nothing, is still reported, with a later moment. The panel waits for that.
+	 */
+	public function test_reports_a_click_that_changes_nothing(): void {
+		$order = OrderFactory::paid_order( array( array( $this->product, 1 ) ) );
+		$this->prepare();
+		$this->kit->invoices->run( $order->get_id() );
+		$first = $this->report( $order );
+
+		$this->finish_jobs( OrderReport::HOOK );
+		$this->prepare();
+		$this->kit->invoices->run( $order->get_id(), true );
+		$second = $this->report( $order );
+
+		$this->assertTrue( as_has_scheduled_action( OrderReport::HOOK, array( $order->get_id() ), 'stackin' ) );
+		$this->assertSame( array( 'pending_tax_id', $first['reason_code'] ), array( $second['status'], $second['reason_code'] ) );
+		$this->assertGreaterThan( $first['updated_at'], $second['updated_at'] );
+
+		$this->finish_jobs( OrderReport::HOOK );
+		( new WC_Order( $order->get_id() ) )->update_status( 'cancelled' );
+		$this->finish_jobs( OrderReport::HOOK );
+		$this->kit->invoices->run( $order->get_id(), true );
+
+		$this->assertTrue( as_has_scheduled_action( OrderReport::HOOK, array( $order->get_id() ), 'stackin' ) );
+	}
+
+	/**
 	 * When Stackin is out before anything was sent, the order waits as received and is tried again.
 	 */
 	public function test_waits_for_stackin_before_sending(): void {
@@ -1060,11 +1087,13 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 
 	/**
 	 * Marks every waiting job as done.
+	 *
+	 * @param string $hook Hook of the jobs.
 	 */
-	private function finish_jobs(): void {
+	private function finish_jobs( string $hook = InvoiceJob::HOOK ): void {
 		$jobs = as_get_scheduled_actions(
 			array(
-				'hook'     => InvoiceJob::HOOK,
+				'hook'     => $hook,
 				'status'   => ActionScheduler_Store::STATUS_PENDING,
 				'per_page' => -1,
 			),

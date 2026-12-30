@@ -14,6 +14,7 @@ use Stackin\WooCommerce\Connection\KeepAlive;
 use Stackin\WooCommerce\Invoice\InvoiceJob;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
+use Stackin\WooCommerce\Tests\Support\OrderFactory;
 use Stackin\WooCommerce\Tests\Support\SignedWebhook;
 use Stackin\WooCommerce\Webhook\WebhookJob;
 use Stackin\WooCommerce\Webhook\WebhookRoute;
@@ -38,11 +39,42 @@ final class WebhookTest extends WP_UnitTestCase {
 	private ConnectionKit $kit;
 
 	/**
+	 * Requests to this site that start the queue.
+	 *
+	 * @var list<string>
+	 */
+	private array $starts = array();
+
+	/**
 	 * Connects a store with an endpoint and puts its route in the server.
 	 */
 	public function set_up(): void {
 		parent::set_up();
 		remove_all_actions( WebhookJob::HOOK );
+
+		add_filter(
+			'pre_http_request',
+			function ( mixed $response, array $arguments, string $url ): mixed {
+				if ( ! str_contains( $url, 'as_async_request_queue_runner' ) ) {
+					return $response;
+				}
+
+				$this->starts[] = $url;
+
+				return array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array(
+						'code'    => 200,
+						'message' => '',
+					),
+					'cookies'  => array(),
+					'filename' => null,
+				);
+			},
+			10,
+			3
+		);
 
 		$this->kit = new ConnectionKit();
 		$this->kit->connect();
@@ -181,6 +213,11 @@ final class WebhookTest extends WP_UnitTestCase {
 			'other platform'    => array( 'integration.disconnect', array( 'provider' => 'shopify' ), array() ),
 			'other environment' => array( 'integration.disconnect', array(), array( 'environment' => 'production' ) ),
 			'other company'     => array( 'integration.disconnect', array(), array( 'company_id' => '00000000-0000-4000-8000-000000000002' ) ),
+			'retry elsewhere'   => array( 'integration.order_retry', array( 'external_account_id' => 'outra' ), array() ),
+			'retry of shopify'  => array( 'integration.order_retry', array( 'provider' => 'shopify' ), array() ),
+			'retry of nothing'  => array( 'integration.order_retry', array(), array() ),
+			'unknown order'     => array( 'integration.order_issue', array( 'external_order_id' => '999999' ), array() ),
+			'not an order id'   => array( 'integration.order_issue', array( 'external_order_id' => '42abc' ), array() ),
 			'other event'       => array( 'invoice.created', array(), array() ),
 			'other invoice'     => array( 'invoice.authorized', array(), array() ),
 			'invoice of other'  => array( 'invoice.authorized', array( 'external_reference' => 'woocommerce:outra:order:42' ), array() ),
@@ -198,6 +235,38 @@ final class WebhookTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->jobs() );
 		$this->assertTrue( as_has_scheduled_action( InvoiceJob::CHECK, array( 42 ), KeepAlive::GROUP ) );
 		$this->assertSame( array(), $this->kit->stackin->requests() );
+	}
+
+	/**
+	 * Both buttons of the panel queue the NF-e of the order as a click in the store does, once, and start the queue.
+	 *
+	 * @dataProvider buttons
+	 *
+	 * @param string $event Event name.
+	 */
+	public function test_queues_what_the_panel_asked_for( string $event ): void {
+		$order_id = OrderFactory::order( array( array( OrderFactory::product(), 1 ) ) )->get_id();
+		$data     = array( 'external_order_id' => (string) $order_id );
+
+		$this->assertAnswer( 200, 'queued', $this->send( $this->delivery( $event, $data ) ) );
+		$this->assertCount( 1, $this->starts );
+		$this->assertAnswer( 200, 'repeated', $this->send( $this->delivery( $event, $data, signed_at: time() - 60 ) ) );
+
+		$this->assertCount( 1, $this->starts );
+		$this->assertTrue( as_has_scheduled_action( InvoiceJob::HOOK, array( $order_id, true ), KeepAlive::GROUP ) );
+		$this->assertSame( array(), $this->jobs() );
+	}
+
+	/**
+	 * Events of the buttons.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function buttons(): array {
+		return array(
+			'retry' => array( 'integration.order_retry' ),
+			'issue' => array( 'integration.order_issue' ),
+		);
 	}
 
 	/**

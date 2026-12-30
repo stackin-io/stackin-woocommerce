@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Keeps the id of the store, its webhook endpoint and what failed last.
  *
- * @phpstan-type Account array{id: string, site: string, listed: bool, webhook_id: string, webhook_secret: string, panel_error: string, webhook_error: string}
+ * @phpstan-type Account array{id: string, site: string, listed: bool, webhook_id: string, webhook_secret: string, webhook_events: string, panel_error: string, webhook_error: string}
  */
 final class AccountStore {
 
@@ -48,6 +48,7 @@ final class AccountStore {
 			'listed'         => false,
 			'webhook_id'     => '',
 			'webhook_secret' => '',
+			'webhook_events' => '',
 			'panel_error'    => '',
 			'webhook_error'  => '',
 		);
@@ -132,6 +133,7 @@ final class AccountStore {
 			'listed'         => (bool) ( $account['listed'] ?? false ),
 			'webhook_id'     => (string) ( $account['webhook_id'] ?? '' ),
 			'webhook_secret' => (string) ( $account['webhook_secret'] ?? '' ),
+			'webhook_events' => (string) ( $account['webhook_events'] ?? '' ),
 			'panel_error'    => (string) ( $account['panel_error'] ?? '' ),
 			'webhook_error'  => (string) ( $account['webhook_error'] ?? '' ),
 		);
