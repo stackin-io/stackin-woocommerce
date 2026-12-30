@@ -25,6 +25,7 @@ final class SaleLine {
 	 * @param int    $subtotal   Price of the whole line before the discount.
 	 * @param int    $total      Price of the whole line after the discount.
 	 * @param string $weight     Weight of one unit in kilograms, empty when unknown.
+	 * @param string $sku        SKU in the store, empty when the product has none.
 	 */
 	public function __construct(
 		public readonly int $product_id,
@@ -32,6 +33,7 @@ final class SaleLine {
 		public readonly float $quantity,
 		public readonly int $subtotal,
 		public readonly int $total,
-		public readonly string $weight = ''
+		public readonly string $weight = '',
+		public readonly string $sku = ''
 	) {}
 }

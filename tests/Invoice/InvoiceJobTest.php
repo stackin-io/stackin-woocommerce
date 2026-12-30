@@ -547,7 +547,15 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 					),
 				)
 			)
-			->will_answer( 201, $this->item( array( 'ncm' => null ) ) );
+			->will_answer(
+				201,
+				$this->item(
+					array(
+						'ncm'         => null,
+						'description' => 'Camiseta do catálogo',
+					)
+				)
+			);
 
 		$this->kit->invoices->run( $order->get_id() );
 
@@ -563,7 +571,47 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 		$this->assertSame( 'pending_fiscal_map', $report['status'] );
 		$this->assertSame( 'https://app.stackin.io/invoices/products', $report['fix_url'] );
 		$this->assertStringContainsString( 'Camiseta', $report['reason_message'] );
+		$this->assertSame(
+			array(
+				array(
+					'item_id'    => 'item-1',
+					'sku'        => 'CAM-1',
+					'name'       => 'Camiseta do catálogo',
+					'order_name' => 'Camiseta',
+					'missing'    => array( 'ncm' ),
+				),
+			),
+			$report['pending_items']
+		);
 		$this->assertSame( array(), $this->sent() );
+	}
+
+	/**
+	 * An order held by an earlier version goes to the panel as before, and names its products after the next try. Once they are classified it names none.
+	 */
+	public function test_names_the_products_of_an_order_already_held(): void {
+		$order = $this->paid();
+		$kept  = get_object_vars( $this->state( $order )->to( InvoiceState::PENDING_FISCAL_MAP, array( 'reason' => HeldOrder::PRODUCT_NOT_CLASSIFIED ) ) );
+		unset( $kept['pending_items'] );
+		$order->update_meta_data( InvoiceState::META, $kept + array( 'order_id' => $order->get_id() ) );
+		$order->save();
+		$this->assertArrayNotHasKey( 'pending_items', $this->report( $order ) );
+
+		$this->kit->stackin
+			->will_answer( 200, array( 'data' => array() ) )
+			->will_answer( 200, ConnectionKit::readiness() )
+			->will_answer( 200, $this->item( array( 'cfop' => null ) ) );
+		$this->kit->invoices->run( $order->get_id(), true );
+		$this->assertSame( array( array( 'cfop' ) ), array_column( $this->report( $order )['pending_items'], 'missing' ) );
+
+		$order->update_status( 'cancelled' );
+		$this->assertArrayNotHasKey( 'pending_items', $this->report( $order ) );
+
+		$order->update_status( 'processing' );
+		$this->prepare()->stackin->will_answer_with( 'invoice_issued' );
+		$this->kit->invoices->run( $order->get_id(), true );
+		$this->assertSame( 'issuing', $this->report( $order )['status'] );
+		$this->assertArrayNotHasKey( 'pending_items', $this->report( $order ) );
 	}
 
 	/**

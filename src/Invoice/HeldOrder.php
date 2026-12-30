@@ -52,16 +52,18 @@ final class HeldOrder extends Exception {
 	/**
 	 * Takes the status, the reason and its details.
 	 *
-	 * @param string       $status  Status the order waits in.
-	 * @param string       $reason  Why, as one of the class constants.
-	 * @param list<string> $details What is missing or refused: products, codes or names of fields, never what the buyer typed.
-	 * @param string       $fix_url Page of Stackin that solves it, when Stackin names one.
+	 * @param string                     $status  Status the order waits in.
+	 * @param string                     $reason  Why, as one of the class constants.
+	 * @param list<string>               $details What is missing or refused: products, codes or names of fields, never what the buyer typed.
+	 * @param string                     $fix_url Page of Stackin that solves it, when Stackin names one.
+	 * @param list<array<string, mixed>> $pending_items Products the order waits for, as the panel takes them.
 	 */
 	public function __construct(
 		public readonly string $status,
 		public readonly string $reason,
 		public readonly array $details = array(),
-		public readonly string $fix_url = ''
+		public readonly string $fix_url = '',
+		public readonly array $pending_items = array()
 	) {
 		parent::__construct( $reason );
 	}
