@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.3 — 2026-12-30
+
+### Bug Fixes
+- **invoice:** tell the panel which products hold an order (#80) (#81)
+
 ## v0.2.2 — 2026-12-30
 
 ### Bug Fixes
