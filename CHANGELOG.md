@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.2 — 2026-12-30
+
+### Bug Fixes
+- **webhook:** issue and retry the orders the panel asks for (#72) (#74)
+
 ## v0.2.1 — 2026-12-30
 
 ### Features
