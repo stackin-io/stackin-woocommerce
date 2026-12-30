@@ -4,7 +4,7 @@ Tags: nfe, nota fiscal, invoice, brazil, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,6 +106,9 @@ The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stacki
 
 == Upgrade Notice ==
 
+= 0.2.1 =
+The texts of the plugin now come in Brazilian Portuguese when the language of the site is Português do Brasil.
+
 = 0.2.0 =
 It now issues the NF-e of each order when it is paid. To issue only by hand, choose it in WooCommerce > Settings > Stackin before the next sale.
 
@@ -113,6 +116,10 @@ It now issues the NF-e of each order when it is paid. To issue only by hand, cho
 First version. It connects the store and does not issue invoices.
 
 == Changelog ==
+
+= 0.2.1 =
+* Brazilian Portuguese translation inside the plugin: settings, checkout fields, order actions, notices and the reasons an order waits. It is used when the language of the site is Português do Brasil.
+* An order already on hold keeps its old text until the plugin looks at it again.
 
 = 0.2.0 =
 * Issues the NF-e when the order is paid, without issuing the same order twice.

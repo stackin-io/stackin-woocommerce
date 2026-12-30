@@ -137,7 +137,7 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 | The text domain is the slug | [How to Internationalize Your Plugin](https://developer.wordpress.org/plugins/internationalization/how-to-internationalize-your-plugin/) | `Text Domain` of the header; PHPCS `WordPress.WP.I18n` |
 | Text and domain are literal strings; variables enter by placeholder, with a `translators:` comment | [How to Internationalize Your Plugin](https://developer.wordpress.org/plugins/internationalization/how-to-internationalize-your-plugin/) | PHPCS `WordPress.WP.I18n`; `src/Requirements.php` |
 | A translation is input: escape it | [Internationalization Security](https://developer.wordpress.org/plugins/internationalization/security/) | PHPCS `EscapeOutput` |
-| Brazilian Portuguese translation | [Localization](https://developer.wordpress.org/plugins/internationalization/localization/) | **Open**: [#19](https://github.com/stackin-io/stackin-woocommerce/issues/19) |
+| Brazilian Portuguese translation | [Localization](https://developer.wordpress.org/plugins/internationalization/localization/) | `languages/stackin-nfe-for-woocommerce-pt_BR.po` and `.mo`, loaded on `init` by `Plugin::load_translations()`; `tests/TranslationTest.php` |
 
 ## External service
 
