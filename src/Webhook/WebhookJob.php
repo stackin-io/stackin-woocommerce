@@ -98,7 +98,7 @@ final class WebhookJob {
 	 * @param int    $attempt       Which attempt this is.
 	 */
 	public function run( string $event, string $delivery_id, string $connection_id, int $attempt = 1 ): void {
-		if ( 'integration.disconnect' !== $event || $this->store->get()?->id !== $connection_id ) {
+		if ( Panel::DISCONNECT !== $event || $this->store->get()?->id !== $connection_id ) {
 			return;
 		}
 

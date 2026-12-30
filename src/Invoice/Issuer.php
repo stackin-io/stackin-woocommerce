@@ -1,0 +1,575 @@
+<?php
+/**
+ * Issuing of the NF-e of an order.
+ *
+ * @package Stackin\WooCommerce
+ */
+
+declare( strict_types=1 );
+
+namespace Stackin\WooCommerce\Invoice;
+
+use RuntimeException;
+use Stackin\WooCommerce\Connection\Api;
+use Stackin\WooCommerce\Connection\Cipher;
+use Stackin\WooCommerce\Connection\Connection;
+use Stackin\WooCommerce\Connection\ConnectionError;
+use Stackin\WooCommerce\Order\OrderState;
+use Stackin\WooCommerce\Panel\AccountStore;
+use Stackin\WooCommerce\Vendor\Stackin\Errors\ApiError;
+use Stackin\WooCommerce\Vendor\Stackin\Errors\ConnectionFailedError;
+use Stackin\WooCommerce\Vendor\Stackin\Invoice;
+use WC_Order;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Takes the NF-e of an order one step further. The caller holds the lock of the order.
+ *
+ * A request leaves with a key that belongs to one attempt, and is kept until its outcome is known, so repeating it never issues twice.
+ * Another attempt starts only after Stackin says that the order has no live NF-e.
+ */
+final class Issuer {
+
+	public const UNREACHABLE  = 'stackin_unreachable';
+	public const NOT_ANSWERED = 'needs_support';
+	public const DENIED       = 'denied';
+
+	private const SEND_TIMEOUT = 45;
+	private const DELAYS       = array( 15, 30, 60, 120, 240 );
+	private const FIRST_LOOK   = 30;
+	private const SOON         = 1;
+	private const ABSENT_AFTER = 15;
+	private const SIMPLES      = array( '1', '2', '4' );
+	private const LIVE         = array( 'issued', 'authorized' );
+	private const DEAD         = array( 'rejected', 'denied' );
+	private const NOT_FOUND    = '217';
+	private const AUTHORIZED   = array( '100', '150' );
+	private const REFUSED      = array( '110', '301', '302', '303' );
+	private const BLOCKED      = array( 'cancelled', 'failed', 'trash' );
+	private const MESSAGE      = 600;
+	private const TAX_IDS      = '/\d{3}\.\d{3}\.\d{3}-\d{2}|\w{2}\.\w{3}\.\w{3}\/\w{4}-\d{2}/';
+
+	/**
+	 * Takes its collaborators.
+	 *
+	 * @param Api          $api      Calls to the API.
+	 * @param AccountStore $accounts Identity of the store.
+	 * @param Cipher       $cipher   Encrypts the request that is kept.
+	 * @param Catalog      $catalog  Items of the products.
+	 * @param OrderReader  $reader   Reads the orders.
+	 */
+	public function __construct(
+		private readonly Api $api,
+		private readonly AccountStore $accounts,
+		private readonly Cipher $cipher,
+		private readonly Catalog $catalog,
+		private readonly OrderReader $reader
+	) {}
+
+	/**
+	 * Issues, or goes on with what is in progress.
+	 *
+	 * @param WC_Order   $order      Order.
+	 * @param Connection $connection Connection in force.
+	 * @param bool       $is_manual  Whether the merchant asked for it.
+	 */
+	public function issue( WC_Order $order, Connection $connection, bool $is_manual = false ): void {
+		$state = InvoiceState::of( $order ) ?? $this->first_state( $order, $connection );
+
+		if ( ! $state->belongs_to( $connection ) ) {
+			if ( ! $is_manual ) {
+				return;
+			}
+
+			$state = new InvoiceState( $connection->company_id, $connection->environment, $state->reference, attempt: $state->attempt + 1 );
+		}
+
+		if ( InvoiceState::ISSUING === $state->status || InvoiceState::NEEDS_SUPPORT === $state->status ) {
+			if ( $is_manual || $state->next_attempt_at <= time() ) {
+				$this->resume( $order, $state );
+			}
+
+			return;
+		}
+
+		if ( $this->may_start( $order, $state, $is_manual ) ) {
+			$this->start( $order, $state, $connection, $is_manual );
+		}
+	}
+
+	/**
+	 * State of an order that nothing was done about.
+	 *
+	 * @param WC_Order   $order      Order.
+	 * @param Connection $connection Connection in force.
+	 */
+	public function first_state( WC_Order $order, Connection $connection ): InvoiceState {
+		return new InvoiceState( $connection->company_id, $connection->environment, OrderReader::reference( $this->accounts->get()['id'], $order->get_id() ) );
+	}
+
+	/**
+	 * Reads at Stackin what became of an NF-e that was sent.
+	 *
+	 * @param WC_Order   $order      Order.
+	 * @param Connection $connection Connection in force.
+	 * @return bool Whether Stackin answered.
+	 */
+	public function check( WC_Order $order, Connection $connection ): bool {
+		$state = InvoiceState::of( $order );
+
+		if ( null === $state || ! $state->is_sent || ! $state->belongs_to( $connection ) || InvoiceState::CANCELLED === $state->status ) {
+			return true;
+		}
+
+		try {
+			$this->look_up( $order, $state );
+		} catch ( ApiError | ConnectionError | ConnectionFailedError | RuntimeException ) {
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether a new request may leave. What was started by a click goes on in a store that does not issue by itself.
+	 *
+	 * @param WC_Order     $order     Order.
+	 * @param InvoiceState $state     State of its NF-e.
+	 * @param bool         $is_manual Whether the merchant asked for it.
+	 */
+	private function may_start( WC_Order $order, InvoiceState $state, bool $is_manual ): bool {
+		if ( ! OrderState::is_reported( $order ) || $order->has_status( self::BLOCKED ) || in_array( $state->status, array( InvoiceState::AUTHORIZED, InvoiceState::CANCELLED ), true ) ) {
+			return false;
+		}
+
+		$is_wanted = IssueSettings::is_automatic() || $state->tries > 0 || $state->attempt > 1;
+
+		return $is_manual || ( $is_wanted && $order->is_paid() && ! in_array( $state->status, array( InvoiceState::REJECTED, InvoiceState::FAILED ), true ) );
+	}
+
+	/**
+	 * Prepares the request and sends it, or records why the order waits.
+	 *
+	 * @param WC_Order     $order      Order.
+	 * @param InvoiceState $state      State of its NF-e.
+	 * @param Connection   $connection Connection in force.
+	 * @param bool         $is_manual  Whether the merchant asked for it.
+	 */
+	private function start( WC_Order $order, InvoiceState $state, Connection $connection, bool $is_manual ): void {
+		try {
+			if ( $this->look_up( $order, $state ) ) {
+				return;
+			}
+
+			$this->check_company();
+
+			$account = $this->accounts->get()['id'];
+			$sale    = $this->reader->read( $order, $account );
+			$items   = $this->catalog->items( $sale->lines, $account, $connection );
+			$mapper  = new OrderMapper( IssueSettings::address_source(), IssueSettings::series() );
+			$body    = array( 'external_reference' => $state->reference ) + $mapper->body( $sale, $items, $is_manual );
+		} catch ( HeldOrder $held ) {
+			$parts = array(
+				'reason'  => $held->reason,
+				'details' => $held->details,
+				'fix_url' => $held->fix_url,
+				'tries'   => 0,
+			);
+			$this->move( $order, $state->to( $held->status, $parts ) );
+
+			return;
+		} catch ( ApiError $error ) {
+			$this->postpone( $order, $state, $is_manual, $error );
+
+			return;
+		} catch ( ConnectionError | ConnectionFailedError | RuntimeException ) {
+			$this->postpone( $order, $state, $is_manual );
+
+			return;
+		}
+
+		$state = $state->is_sent ? $state->next_attempt() : $state;
+		$state = $state->to(
+			InvoiceState::ISSUING,
+			array(
+				'is_sent' => true,
+				'tries'   => 0,
+				'body'    => $this->cipher->encrypt( (string) wp_json_encode( $body ) ),
+			)
+		);
+
+		$this->send( $order, $state );
+	}
+
+	/**
+	 * Goes on with an NF-e whose outcome is not known. An order that was closed meanwhile is only looked up, never sent again.
+	 *
+	 * @param WC_Order     $order Order.
+	 * @param InvoiceState $state State of its NF-e.
+	 */
+	private function resume( WC_Order $order, InvoiceState $state ): void {
+		try {
+			if ( $this->look_up( $order, $state ) ) {
+				return;
+			}
+
+			if ( '' !== $state->document_id ) {
+				$this->consult( $order, $state );
+
+				return;
+			}
+		} catch ( ApiError | ConnectionError | ConnectionFailedError | RuntimeException ) {
+			$this->wait( $order, self::unanswered( $state )->with( array( 'tries' => $state->tries + 1 ) ) );
+
+			return;
+		}
+
+		if ( InvoiceState::NEEDS_SUPPORT === $state->status ) {
+			return;
+		}
+
+		if ( '' !== $state->invoice_id || '' === $state->body || $order->has_status( array( ...self::BLOCKED, 'refunded' ) ) ) {
+			$this->wait( $order, $state->with( array( 'tries' => $state->tries + 1 ) ) );
+
+			return;
+		}
+
+		$this->send( $order, $state );
+	}
+
+	/**
+	 * Sends the kept request with the key of its attempt. The next look is stored first, so a process that dies here loses nothing.
+	 *
+	 * @param WC_Order     $order Order.
+	 * @param InvoiceState $state State of its NF-e.
+	 */
+	private function send( WC_Order $order, InvoiceState $state ): void {
+		$body = json_decode( (string) $this->cipher->decrypt( $state->body ), true );
+		$key  = "{$state->reference}:{$state->attempt}";
+
+		if ( ! is_array( $body ) ) {
+			$this->move( $order, $state->to( InvoiceState::NEEDS_SUPPORT, array( 'reason' => self::NOT_ANSWERED ) ) );
+
+			return;
+		}
+
+		$state = $state->with(
+			array(
+				'sent_at'         => time(),
+				'tries'           => $state->tries + 1,
+				'next_attempt_at' => time() + self::DELAYS[ min( $state->tries, count( self::DELAYS ) - 1 ) ] * MINUTE_IN_SECONDS,
+			)
+		);
+		$this->move( $order, $state );
+
+		try {
+			$answer = $this->api->call( InvoiceClient::class, static fn ( InvoiceClient $client ): array => $client->issue( $body, $key ), self::SEND_TIMEOUT );
+		} catch ( ApiError $error ) {
+			$this->read_refusal( $order, $state, ApiOutcome::of( $error ), $body );
+
+			return;
+		} catch ( ConnectionError | ConnectionFailedError | RuntimeException ) {
+			$this->wait( $order, self::unanswered( $state ) );
+
+			return;
+		}
+
+		$minutes = '' === $this->accounts->get()['webhook_id'] ? self::SOON : self::FIRST_LOOK;
+		$this->move(
+			$order,
+			$state->with(
+				array(
+					'invoice_id'      => is_string( $answer['id'] ?? null ) ? $answer['id'] : '',
+					'document_id'     => is_string( $answer['access_key'] ?? null ) ? $answer['access_key'] : '',
+					'reason'          => '',
+					'message'         => '',
+					'body'            => '',
+					'tries'           => 0,
+					'next_attempt_at' => time() + $minutes * MINUTE_IN_SECONDS,
+				)
+			)
+		);
+	}
+
+	/**
+	 * Records what a refused request means.
+	 *
+	 * @param WC_Order             $order   Order.
+	 * @param InvoiceState         $state   State of its NF-e.
+	 * @param ApiOutcome           $outcome Meaning of the answer.
+	 * @param array<string, mixed> $body    Request that was refused.
+	 */
+	private function read_refusal( WC_Order $order, InvoiceState $state, ApiOutcome $outcome, array $body ): void {
+		$found = array_filter(
+			array(
+				'invoice_id'  => $outcome->invoice_id,
+				'document_id' => $outcome->document_id,
+			)
+		);
+		$parts = $found + array(
+			'reason'  => $outcome->reason,
+			'message' => self::without_buyer( $outcome->message, $body ),
+		);
+
+		if ( $outcome->is_unknown ) {
+			$this->wait( $order, $state->with( $parts ) );
+
+			return;
+		}
+
+		$this->move( $order, $state->to( $outcome->status, $parts + array( 'body' => '' ) ) );
+	}
+
+	/**
+	 * Finds the NF-e of an order at Stackin and records its state.
+	 *
+	 * @param WC_Order     $order Order.
+	 * @param InvoiceState $state State known here.
+	 * @return bool Whether the state of the NF-e is known now.
+	 */
+	private function look_up( WC_Order $order, InvoiceState $state ): bool {
+		$reference = $state->reference;
+		$rows      = $this->api->call( InvoiceClient::class, static fn ( InvoiceClient $client ): array => $client->by_reference( $reference ) );
+		$is_open   = InvoiceState::ISSUING === $state->status || InvoiceState::NEEDS_SUPPORT === $state->status;
+
+		foreach ( $rows as $row ) {
+			if ( in_array( $row['status'] ?? null, self::LIVE, true ) ) {
+				$this->settle( $order, $state, InvoiceState::AUTHORIZED, $row );
+
+				return true;
+			}
+		}
+
+		foreach ( $rows as $row ) {
+			$id      = (string) ( $row['id'] ?? '' );
+			$is_ours = '' === $state->invoice_id ? $is_open && ! in_array( $id, $state->past_ids, true ) : $id === $state->invoice_id;
+
+			if ( ! $is_ours || ( ! $is_open && InvoiceState::AUTHORIZED !== $state->status ) ) {
+				continue;
+			}
+
+			if ( 'cancelled' === ( $row['status'] ?? null ) ) {
+				$this->settle( $order, $state, InvoiceState::CANCELLED, $row );
+
+				return true;
+			}
+
+			if ( $is_open && in_array( $row['status'] ?? null, self::DEAD, true ) ) {
+				$this->settle( $order, $state, InvoiceState::REJECTED, $row );
+
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Asks the SEFAZ about an NF-e that Stackin could not confirm.
+	 *
+	 * @param WC_Order     $order Order.
+	 * @param InvoiceState $state State of its NF-e.
+	 */
+	private function consult( WC_Order $order, InvoiceState $state ): void {
+		$access_key = $state->document_id;
+		$found      = $this->api->call( InvoiceClient::class, static fn ( InvoiceClient $client ): array => $client->consult( $access_key ) );
+		$code       = (string) ( $found['status_code'] ?? '' );
+		$row        = array( 'access_key' => $access_key );
+
+		if ( ! empty( $found['cancelled'] ) ) {
+			$this->settle( $order, $state, InvoiceState::CANCELLED, $row );
+		} elseif ( in_array( $code, self::AUTHORIZED, true ) && ! empty( $found['protocol'] ) ) {
+			$this->settle( $order, $state, InvoiceState::AUTHORIZED, $row );
+		} elseif ( in_array( $code, self::REFUSED, true ) ) {
+			$this->settle( $order, $state, InvoiceState::REJECTED, $row + array( 'status' => self::DENIED ) );
+		} elseif ( self::NOT_FOUND === $code && time() >= $state->sent_at + self::ABSENT_AFTER * MINUTE_IN_SECONDS ) {
+			$this->move( $order, $state->next_attempt()->with( array( 'next_attempt_at' => time() ) ) );
+		} else {
+			$this->wait( $order, $state->with( array( 'tries' => $state->tries + 1 ) ) );
+		}
+	}
+
+	/**
+	 * Records the final state of an NF-e.
+	 *
+	 * @param WC_Order                $order  Order.
+	 * @param InvoiceState            $state  State known here.
+	 * @param string                  $status New status.
+	 * @param array<array-key, mixed> $row    Invoice as Stackin sends it.
+	 */
+	private function settle( WC_Order $order, InvoiceState $state, string $status, array $row ): void {
+		$text   = static fn ( string $key, string $known ): string => is_string( $row[ $key ] ?? null ) && '' !== $row[ $key ] ? $row[ $key ] : $known;
+		$reason = '';
+
+		if ( InvoiceState::REJECTED === $status ) {
+			$reason = self::DENIED === ( $row['status'] ?? null ) ? self::DENIED : ApiOutcome::SEFAZ_REJECTED;
+		}
+
+		$this->move(
+			$order,
+			$state->to(
+				$status,
+				array(
+					'is_sent'     => true,
+					'invoice_id'  => $text( 'id', $state->invoice_id ),
+					'access_key'  => $text( 'access_key', $state->access_key ),
+					'document_id' => '',
+					'body'        => '',
+					'tries'       => 0,
+					'reason'      => $reason,
+				)
+			)
+		);
+	}
+
+	/**
+	 * Holds an order whose company cannot issue.
+	 *
+	 * @throws HeldOrder When something is missing at Stackin, or the tax regime is not supported.
+	 */
+	private function check_company(): void {
+		$company = $this->api->call( Invoice::class, static fn ( Invoice $client ): array => $client->readiness() );
+		$fix_url = is_string( $company['fix_url'] ?? null ) ? $company['fix_url'] : '';
+
+		if ( true !== ( $company['by_document_type']['nfe']['ready'] ?? null ) ) {
+			$held = new HeldOrder( HeldOrder::FAILED, HeldOrder::COMPANY_NOT_READY, array(), $fix_url );
+
+			throw $held;
+		}
+
+		if ( ! in_array( (string) ( $company['tax_regime'] ?? '' ), self::SIMPLES, true ) ) {
+			$held = new HeldOrder( HeldOrder::FAILED, HeldOrder::TAX_REGIME_UNSUPPORTED );
+
+			throw $held;
+		}
+	}
+
+	/**
+	 * Tries again later an order that was not sent, or gives up when Stackin refuses or stays silent.
+	 * What issues only by a click gives up at once, because the next try would not be a click.
+	 *
+	 * @param WC_Order      $order     Order.
+	 * @param InvoiceState  $state     State of its NF-e.
+	 * @param bool          $is_manual Whether the merchant asked for it.
+	 * @param ApiError|null $error     Answer of Stackin, null without one.
+	 */
+	private function postpone( WC_Order $order, InvoiceState $state, bool $is_manual, ?ApiError $error = null ): void {
+		$is_brief = null === $error || $error->statusCode >= 500 || in_array( $error->statusCode, array( 402, 408, 409, 429 ), true );
+
+		if ( ! $is_brief ) {
+			$parts = array(
+				'reason'  => ApiOutcome::REFUSED,
+				'message' => Text::line( ApiOutcome::readable( $error ), self::MESSAGE ),
+				'tries'   => 0,
+			);
+			$this->move( $order, $state->to( InvoiceState::FAILED, $parts ) );
+
+			return;
+		}
+
+		$needs_click = $is_manual && ( ! $order->is_paid() || $order->get_total_refunded() > 0 );
+		$delay       = $needs_click ? null : ( self::DELAYS[ $state->tries ] ?? null );
+		$parts       = array( 'reason' => self::UNREACHABLE );
+
+		if ( null === $delay ) {
+			$this->move( $order, $state->to( InvoiceState::FAILED, $parts + array( 'tries' => 0 ) ) );
+
+			return;
+		}
+
+		$parts += array(
+			'tries'           => $state->tries + 1,
+			'next_attempt_at' => time() + $delay * MINUTE_IN_SECONDS,
+		);
+		$this->move( $order, $state->to( InvoiceState::RECEIVED, $parts ) );
+	}
+
+	/**
+	 * Waits for the outcome of a request that left, or hands it to the support after the last try.
+	 *
+	 * @param WC_Order     $order Order.
+	 * @param InvoiceState $state State of its NF-e, with this try counted.
+	 */
+	private function wait( WC_Order $order, InvoiceState $state ): void {
+		$reason = '' === $state->reason ? ApiOutcome::NO_ANSWER : $state->reason;
+		$delay  = self::DELAYS[ max( 0, $state->tries - 1 ) ] ?? null;
+
+		if ( null === $delay || InvoiceState::NEEDS_SUPPORT === $state->status ) {
+			$has_no_plan = ApiOutcome::PLAN_LIMIT === $state->reason;
+			$parts       = array(
+				'reason'  => $has_no_plan ? ApiOutcome::PLAN_LIMIT : self::NOT_ANSWERED,
+				'message' => $has_no_plan ? $state->message : '',
+				'tries'   => 0,
+			);
+			$this->move( $order, $state->to( $has_no_plan ? InvoiceState::FAILED : InvoiceState::NEEDS_SUPPORT, $parts ) );
+
+			return;
+		}
+
+		$this->move(
+			$order,
+			$state->with(
+				array(
+					'reason'          => $reason,
+					'next_attempt_at' => time() + $delay * MINUTE_IN_SECONDS,
+				)
+			)
+		);
+	}
+
+	/**
+	 * Keeps a new state, tells it in the notes of the order and schedules the next step.
+	 *
+	 * @param WC_Order     $order Order.
+	 * @param InvoiceState $state New state.
+	 */
+	private function move( WC_Order $order, InvoiceState $state ): void {
+		$last = InvoiceState::of( $order );
+		$state->save( $order );
+
+		if ( null === $last || $last->status !== $state->status || $last->reason !== $state->reason || $last->attempt !== $state->attempt ) {
+			$note = ReasonText::note( $state );
+
+			if ( '' !== $note ) {
+				$order->add_order_note( $note );
+			}
+		}
+
+		InvoiceJob::schedule( $order->get_id(), $state->next_attempt_at );
+	}
+
+	/**
+	 * The state after a silence, which replaces what the last answer said.
+	 *
+	 * @param InvoiceState $state State of its NF-e.
+	 */
+	private static function unanswered( InvoiceState $state ): InvoiceState {
+		return $state->with(
+			array(
+				'reason'  => ApiOutcome::NO_ANSWER,
+				'message' => '',
+			)
+		);
+	}
+
+	/**
+	 * Text of Stackin without what the request said about the buyer.
+	 *
+	 * @param string               $message Text of Stackin.
+	 * @param array<string, mixed> $body    Request.
+	 */
+	private static function without_buyer( string $message, array $body ): string {
+		$address = is_array( $body['recipient_address'] ?? null ) ? $body['recipient_address'] : array();
+		$values  = array( $body['client_name'] ?? '', $body['tax_id'] ?? '', $body['client_email'] ?? '', $body['client_phone'] ?? '' );
+
+		foreach ( array( 'street', 'neighborhood', 'complement', 'zip_code', 'state_registration' ) as $field ) {
+			$values[] = $address[ $field ] ?? '';
+		}
+
+		$private = array_filter( $values, static fn ( mixed $value ): bool => is_string( $value ) && mb_strlen( $value ) > 3 );
+		$text    = (string) preg_replace( self::TAX_IDS, '***', str_ireplace( $private, '***', $message ) );
+
+		return Text::line( $text, self::MESSAGE );
+	}
+}

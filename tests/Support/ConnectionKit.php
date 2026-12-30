@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce\Tests\Support;
 
+use Stackin\WooCommerce\Buyer\OwnFields;
 use Stackin\WooCommerce\Connection\Api;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\Cipher;
@@ -16,6 +17,11 @@ use Stackin\WooCommerce\Connection\Connection;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Invoice\Catalog;
+use Stackin\WooCommerce\Invoice\InvoiceJob;
+use Stackin\WooCommerce\Invoice\Issuer;
+use Stackin\WooCommerce\Invoice\OrderReader;
+use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 
@@ -83,6 +89,13 @@ final class ConnectionKit {
 	public readonly Panel $panel;
 
 	/**
+	 * Background work of the NF-e. Its hooks are not added.
+	 *
+	 * @var InvoiceJob
+	 */
+	public readonly InvoiceJob $invoices;
+
+	/**
 	 * Wires the classes.
 	 *
 	 * @param string $api_key Value of STACKIN_API_KEY.
@@ -96,6 +109,8 @@ final class ConnectionKit {
 		$this->authorization = new Authorization( $this->store, $this->lock, new OAuthServer(), $this->api );
 		$this->accounts      = new AccountStore( new Cipher() );
 		$this->panel         = new Panel( $this->store, $this->api, $this->accounts, new DatabaseLock( 0, 'panel' ) );
+		$issuer              = new Issuer( $this->api, $this->accounts, new Cipher(), new Catalog( $this->api ), new OrderReader( array( new OwnFields() ) ) );
+		$this->invoices      = new InvoiceJob( $this->store, $issuer, new OrderReport( $this->store, $this->api, $this->accounts ) );
 	}
 
 	/**

@@ -36,4 +36,13 @@ final class Text {
 	public static function line( string $text, int $length ): string {
 		return trim( mb_substr( trim( (string) preg_replace( '/\s+/u', ' ', $text ) ), 0, $length ) );
 	}
+
+	/**
+	 * Text without the tags and the entities that a product or a payment method may have.
+	 *
+	 * @param string $text Text of WooCommerce.
+	 */
+	public static function plain( string $text ): string {
+		return html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	}
 }

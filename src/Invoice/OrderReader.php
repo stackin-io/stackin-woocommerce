@@ -89,7 +89,7 @@ final class OrderReader {
 			Money::cents( $order->get_total() ),
 			Money::cents( $order->get_total_refunded() ),
 			$order->get_payment_method(),
-			self::plain( $order->get_payment_method_title() )
+			Text::plain( $order->get_payment_method_title() )
 		);
 	}
 
@@ -127,7 +127,7 @@ final class OrderReader {
 			$product = $item->get_product();
 			$lines[] = new SaleLine(
 				$item->get_product_id(),
-				self::plain( $item->get_name() ),
+				Text::plain( $item->get_name() ),
 				(float) $item->get_quantity(),
 				Money::cents( $item->get_subtotal() ),
 				Money::cents( $item->get_total() ),
@@ -136,14 +136,5 @@ final class OrderReader {
 		}
 
 		return $lines;
-	}
-
-	/**
-	 * Text without the tags and the entities that a product or a payment method may have.
-	 *
-	 * @param string $text Text of WooCommerce.
-	 */
-	private static function plain( string $text ): string {
-		return html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	}
 }

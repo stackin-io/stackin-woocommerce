@@ -1,0 +1,162 @@
+<?php
+/**
+ * State of the NF-e of an order.
+ *
+ * @package Stackin\WooCommerce
+ */
+
+declare( strict_types=1 );
+
+namespace Stackin\WooCommerce\Invoice;
+
+use Stackin\WooCommerce\Connection\Connection;
+use WC_Order;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Where the NF-e of an order stands. It lives in the order, and each change makes a new object.
+ */
+final class InvoiceState {
+
+	public const META        = '_stackin_invoice';
+	public const STATUS_META = '_stackin_invoice_status';
+
+	public const RECEIVED           = 'received';
+	public const AWAITING_MANUAL    = 'awaiting_manual';
+	public const PENDING_FISCAL_MAP = 'pending_fiscal_map';
+	public const PENDING_TAX_ID     = 'pending_tax_id';
+	public const PENDING_ADDRESS    = 'pending_address';
+	public const ISSUING            = 'issuing';
+	public const AUTHORIZED         = 'authorized';
+	public const REJECTED           = 'rejected';
+	public const FAILED             = 'failed';
+	public const CANCELLED          = 'cancelled';
+	public const NEEDS_SUPPORT      = 'needs_support';
+
+	/**
+	 * Takes the parts.
+	 *
+	 * @param string       $company_id      Company the state belongs to.
+	 * @param string       $environment     Environment the state belongs to.
+	 * @param string       $reference       Reference of the order at Stackin. It stays when the store gets another id there.
+	 * @param string       $status          One of the class constants.
+	 * @param int          $attempt         Number in the key of the request. It changes only for another NF-e.
+	 * @param int          $tries           How many times the current step got no answer.
+	 * @param bool         $is_sent         Whether a request left with the key of this attempt.
+	 * @param int          $sent_at         When the request last left.
+	 * @param string       $body            Encrypted request, kept only while it may be sent again.
+	 * @param string       $invoice_id      Id of the invoice at Stackin.
+	 * @param string       $access_key      Access key of the NF-e.
+	 * @param string       $document_id     Document that may exist at the SEFAZ, although Stackin got no answer.
+	 * @param list<string> $past_ids        Ids of the invoices of earlier attempts.
+	 * @param string       $reason          Code of the reason of the status.
+	 * @param list<string> $details         What the reason names.
+	 * @param string       $message         Text of Stackin about the reason.
+	 * @param string       $fix_url         Page of Stackin that solves it.
+	 * @param int          $next_attempt_at When the plugin works on the order again, zero for never.
+	 */
+	public function __construct(
+		public readonly string $company_id,
+		public readonly string $environment,
+		public readonly string $reference,
+		public readonly string $status = self::RECEIVED,
+		public readonly int $attempt = 1,
+		public readonly int $tries = 0,
+		public readonly bool $is_sent = false,
+		public readonly int $sent_at = 0,
+		public readonly string $body = '',
+		public readonly string $invoice_id = '',
+		public readonly string $access_key = '',
+		public readonly string $document_id = '',
+		public readonly array $past_ids = array(),
+		public readonly string $reason = '',
+		public readonly array $details = array(),
+		public readonly string $message = '',
+		public readonly string $fix_url = '',
+		public readonly int $next_attempt_at = 0
+	) {}
+
+	/**
+	 * State kept in an order, or null when the plugin did nothing about its NF-e. A copy of an order brings the state of the original, which is not its own.
+	 *
+	 * @param WC_Order $order Order.
+	 */
+	public static function of( WC_Order $order ): ?self {
+		$kept = $order->get_meta( self::META );
+
+		if ( ! is_array( $kept ) || empty( $kept['company_id'] ) || empty( $kept['reference'] ) || ( $kept['order_id'] ?? 0 ) !== $order->get_id() ) {
+			return null;
+		}
+
+		return new self( ...array_intersect_key( $kept, get_object_vars( new self( '', '', '' ) ) ) );
+	}
+
+	/**
+	 * Keeps the state in an order.
+	 *
+	 * @param WC_Order $order Order.
+	 */
+	public function save( WC_Order $order ): void {
+		$order->update_meta_data( self::META, get_object_vars( $this ) + array( 'order_id' => $order->get_id() ) );
+		$order->update_meta_data( self::STATUS_META, $this->status );
+		$order->save_meta_data();
+	}
+
+	/**
+	 * The same state with some parts replaced.
+	 *
+	 * @param array<string, mixed> $parts Parts by name.
+	 */
+	public function with( array $parts ): self {
+		return new self( ...array_merge( get_object_vars( $this ), $parts ) );
+	}
+
+	/**
+	 * The same state in another status, without what explained the last one.
+	 *
+	 * @param string               $status One of the class constants.
+	 * @param array<string, mixed> $parts  Other parts to replace.
+	 */
+	public function to( string $status, array $parts = array() ): self {
+		return $this->with(
+			$parts + array(
+				'status'          => $status,
+				'reason'          => '',
+				'details'         => array(),
+				'message'         => '',
+				'fix_url'         => '',
+				'next_attempt_at' => 0,
+			)
+		);
+	}
+
+	/**
+	 * State of a new NF-e for the same order.
+	 */
+	public function next_attempt(): self {
+		return $this->to(
+			self::RECEIVED,
+			array(
+				'attempt'     => $this->attempt + 1,
+				'tries'       => 0,
+				'is_sent'     => false,
+				'sent_at'     => 0,
+				'body'        => '',
+				'invoice_id'  => '',
+				'access_key'  => '',
+				'document_id' => '',
+				'past_ids'    => array_values( array_unique( array_filter( array( ...$this->past_ids, $this->invoice_id ) ) ) ),
+			)
+		);
+	}
+
+	/**
+	 * Whether the state is of the company and the environment of a connection.
+	 *
+	 * @param Connection $connection Connection in force.
+	 */
+	public function belongs_to( Connection $connection ): bool {
+		return $this->company_id === $connection->company_id && $this->environment === $connection->environment;
+	}
+}

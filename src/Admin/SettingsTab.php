@@ -18,6 +18,8 @@ use Stackin\WooCommerce\Connection\Connection;
 use Stackin\WooCommerce\Connection\ConnectionError;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Invoice\IssueSettings;
+use Stackin\WooCommerce\Invoice\RecipientAddress;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 use Stackin\WooCommerce\Vendor\Stackin\Invoice;
@@ -74,6 +76,7 @@ final class SettingsTab {
 		add_filter( 'woocommerce_settings_tabs_array', array( $this, 'add_tab' ), 60 );
 		add_action( 'woocommerce_settings_' . self::TAB, array( $this, 'render' ) );
 		add_action( 'woocommerce_update_options_' . self::TAB, array( $this, 'save' ) );
+		add_filter( 'woocommerce_admin_settings_sanitize_option_' . IssueSettings::SERIES_OPTION, array( IssueSettings::class, 'clean_series' ) );
 		add_action( 'admin_notices', array( $this, 'render_lost_notice' ) );
 		add_action( 'admin_post_' . self::CONNECT, array( $this, 'handle_connect' ) );
 		add_action( 'admin_post_' . self::CONNECT_KEY, array( $this, 'handle_connect_key' ) );
@@ -241,25 +244,28 @@ final class SettingsTab {
 			$failure = $error->getMessage();
 		}
 
-		if ( ! FieldRules::has_a_checkout() ) {
-			self::hide_save_button();
-			$this->render_connection( $connection, $readiness, $failure );
-
-			return;
-		}
-
 		echo '<button type="submit" name="save" value="1" class="screen-reader-text" tabindex="-1" aria-hidden="true"></button>';
 		$this->render_connection( $connection, $readiness, $failure );
-		woocommerce_admin_fields( self::checkout_settings() );
+		woocommerce_admin_fields( self::issue_settings() );
+
+		if ( FieldRules::has_a_checkout() ) {
+			woocommerce_admin_fields( self::checkout_settings() );
+		}
 	}
 
 	/**
-	 * Saves the settings of the checkout. WooCommerce has checked the nonce of its form.
+	 * Saves the settings. WooCommerce has checked the nonce of its form.
 	 */
 	public function save(): void {
 		$this->require_capability();
 
-		if ( null !== $this->store->get() && FieldRules::has_a_checkout() ) {
+		if ( null === $this->store->get() ) {
+			return;
+		}
+
+		woocommerce_update_options( self::issue_settings() );
+
+		if ( FieldRules::has_a_checkout() ) {
 			woocommerce_update_options( self::checkout_settings() );
 		}
 	}
@@ -285,6 +291,59 @@ final class SettingsTab {
 	 */
 	private static function hide_save_button(): void {
 		$GLOBALS['hide_save_button'] = true; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+	}
+
+	/**
+	 * Settings of the issuing, as WooCommerce takes them.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private static function issue_settings(): array {
+		return array(
+			array(
+				'type'  => 'title',
+				'id'    => 'stackin_issue',
+				'title' => __( 'NF-e of the orders', 'stackin-nfe-for-woocommerce' ),
+				'desc'  => __( 'WordPress works in the background only when someone visits the site. If the store has few visits, set DISABLE_WP_CRON to true in wp-config.php and have the server call wp-cron.php every minute, so that the NF-e does not wait.', 'stackin-nfe-for-woocommerce' ),
+			),
+			array(
+				'type'    => 'select',
+				'id'      => IssueSettings::TRIGGER_OPTION,
+				'title'   => __( 'Issue the NF-e', 'stackin-nfe-for-woocommerce' ),
+				'default' => IssueSettings::ON_PAYMENT,
+				'options' => array(
+					IssueSettings::ON_PAYMENT => __( 'When the order is paid', 'stackin-nfe-for-woocommerce' ),
+					IssueSettings::MANUAL     => __( 'Never: only show the orders in the Stackin panel', 'stackin-nfe-for-woocommerce' ),
+				),
+			),
+			array(
+				'type'     => 'select',
+				'id'       => IssueSettings::ADDRESS_OPTION,
+				'title'    => __( 'Address of the buyer in the NF-e', 'stackin-nfe-for-woocommerce' ),
+				'desc_tip' => __( 'An order with a single address uses that one.', 'stackin-nfe-for-woocommerce' ),
+				'default'  => RecipientAddress::BILLING,
+				'options'  => array(
+					RecipientAddress::BILLING  => __( 'Billing address', 'stackin-nfe-for-woocommerce' ),
+					RecipientAddress::SHIPPING => __( 'Shipping address', 'stackin-nfe-for-woocommerce' ),
+				),
+			),
+			array(
+				'type'              => 'text',
+				'id'                => IssueSettings::SERIES_OPTION,
+				'title'             => __( 'Series', 'stackin-nfe-for-woocommerce' ),
+				'desc'              => __( 'Up to three digits. Leave it empty for the series set at Stackin.', 'stackin-nfe-for-woocommerce' ),
+				'default'           => '',
+				'css'               => 'width: 5em;',
+				'custom_attributes' => array(
+					'maxlength' => '3',
+					'pattern'   => '[0-9]*',
+				),
+			),
+			array(
+				'type' => 'sectionend',
+				'id'   => 'stackin_issue',
+			),
+		);
 	}
 
 	/**

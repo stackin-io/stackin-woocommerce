@@ -39,6 +39,9 @@ One section per release, in the format of [Keep a Changelog](https://keepachange
 
 ### Added
 
+- The NF-e of an order is issued when the order is paid, with a key that keeps a repeated request from issuing twice. An unanswered request goes again for a few hours, and the result comes from Stackin by webhook or by reading. The settings tab chooses when to issue, the address and the series.
+- An order that cannot be issued says why, in its notes and in the Stackin panel.
+- A product sold for the first time enters the catalog of the company at Stackin, without fiscal codes.
 - Orders of a connected store in the Stackin panel, with their number and status, sent in the background after each change and tried again when Stackin does not answer. A new title of the site is sent soon after the change.
 - CPF or CNPJ, state registration, number and neighborhood in the classic and in the block checkout of a connected store, checked on the server, with a setting that makes the CPF or CNPJ optional. The fields of Brazilian Market on WooCommerce are read, not duplicated.
 - Signed webhook route, `POST /wp-json/stackin/v1/webhook`. Disconnecting the store in the Stackin panel now ends the connection here.

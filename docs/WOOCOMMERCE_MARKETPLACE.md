@@ -44,7 +44,7 @@ The [Marketplace of WooCommerce.com](https://developer.woocommerce.com/docs/woo-
 
 > **What is Stackin NF-e for WooCommerce?**
 >
-> It connects your WooCommerce store to your company at Stackin and collects, at the checkout, the data that a Brazilian invoice needs. This version does not issue invoices.
+> It connects your WooCommerce store to your company at Stackin collects, at the checkout, the data that a Brazilian invoice needs, and issues the NF-e of each paid order through Stackin.
 >
 > **What it does**
 >
