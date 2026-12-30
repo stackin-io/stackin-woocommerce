@@ -4,7 +4,7 @@ Tags: nfe, nota fiscal, invoice, brazil, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.2
+Stable tag: 0.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -86,6 +86,7 @@ This plugin connects to Stackin (api.stackin.io and sdk.stackin.io; its panel is
 * Once the store is connected, it sends the title of the site, a random id of the store and the address that receives the notices of Stackin, so that the store appears in the Stackin panel. It sends them again once a day.
 * When the title of the site changes, it sends the new one.
 * When an order is created or its status changes in a connected store, it sends the id, the number and the status of the order, with the reason when the payment failed or the order was refunded or moved to the trash, so that the order appears in the Stackin panel.
+* When an order waits for the NCM or the CFOP of its products, it sends the name and the SKU of those products and the codes that are missing, so that the Stackin panel shows them.
 * When an order is paid, or when you choose Issue NF-e now, it sends what the NF-e needs: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, weight, freight, discount and payment method of the order. It then reads the result, and repeats an unanswered request for a few hours.
 * The first time a product is sold, it sends its name, SKU and price to the catalog of the company at Stackin.
 * It asks Stackin to remove the store when you disconnect, deactivate or delete the plugin.
@@ -106,6 +107,9 @@ The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stacki
 
 == Upgrade Notice ==
 
+= 0.2.3 =
+The Stackin panel now lists the products that an order waits for, and opens only those to be corrected.
+
 = 0.2.2 =
 Tentar de novo and Emitir agora of the Stackin panel now work in the store.
 
@@ -119,6 +123,10 @@ It now issues the NF-e of each order when it is paid. To issue only by hand, cho
 First version. It connects the store and does not issue invoices.
 
 == Changelog ==
+
+= 0.2.3 =
+* An order that waits for the NCM or the CFOP of its products tells the Stackin panel which products and codes are missing, so that the panel opens only those to be edited or classified.
+* An order already on hold tells it the next time the plugin tries the NF-e, or when you choose Tentar de novo in the panel.
 
 = 0.2.2 =
 * Tentar de novo and Emitir agora in the orders of the Stackin panel reach the store, which tries the NF-e and answers the panel also when nothing changed.
