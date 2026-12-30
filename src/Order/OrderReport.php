@@ -139,10 +139,13 @@ final class OrderReport {
 		$invoice = null !== $invoice && $invoice->belongs_to( $connection ) ? $invoice : null;
 
 		$switched = switch_to_locale( get_locale() );
-		$state    = OrderState::of( $order, $read_at, $invoice, ! IssueSettings::is_automatic() );
 
-		if ( $switched ) {
-			restore_previous_locale();
+		try {
+			$state = OrderState::of( $order, $read_at, $invoice, ! IssueSettings::is_automatic() );
+		} finally {
+			if ( $switched ) {
+				restore_previous_locale();
+			}
 		}
 
 		try {

@@ -18,6 +18,7 @@ use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\OrderFactory;
 use WC_Order;
+use WP_Locale_Switcher;
 use WP_UnitTestCase;
 
 /**
@@ -133,9 +134,17 @@ final class OrderReportTest extends WP_UnitTestCase {
 		);
 		set_current_screen( 'dashboard' );
 		unload_textdomain( 'stackin-nfe-for-woocommerce' );
+		$available                     = static fn ( array $languages ): array => array_merge( $languages, array( 'pt_BR' ) );
+		add_filter( 'get_available_languages', $available );
+		$original                      = $GLOBALS['wp_locale_switcher'];
+		$GLOBALS['wp_locale_switcher'] = new WP_Locale_Switcher();
+		$GLOBALS['wp_locale_switcher']->init();
 
 		$this->report->run( $order->get_id() );
 
+		remove_filter( 'locale', array( $GLOBALS['wp_locale_switcher'], 'filter_locale' ) );
+		$GLOBALS['wp_locale_switcher'] = $original;
+		remove_filter( 'get_available_languages', $available );
 		remove_filter( 'locale', $site );
 		unset( $GLOBALS['current_screen'] );
 		unload_textdomain( 'stackin-nfe-for-woocommerce' );
