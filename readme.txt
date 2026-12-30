@@ -4,21 +4,25 @@ Tags: nfe, nota fiscal, invoice, brazil, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Connects a store in Brazil to Stackin and asks for CPF, CNPJ and address data at the checkout. It does not issue invoices yet.
+Issues the NF-e of paid orders of a store in Brazil through Stackin, and asks for CPF, CNPJ and address data at the checkout.
 
 == Description ==
 
-This is a development version. In WooCommerce > Settings > Stackin you connect the store to one Stackin company and see its environment and what it still needs to issue an NF-e.
+When an order is paid, the plugin asks Stackin to issue its NF-e. Stackin builds, signs and sends the document to the SEFAZ; the plugin handles no certificate. The result is in the notes of the order and in the Stackin panel.
 
-Once the store is connected, the checkout asks a buyer in Brazil for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. A setting makes the CPF or CNPJ optional. The answers stay in your store, in the order and in the account of the customer.
+It works for companies of the Simples Nacional and the MEI that sell goods to buyers in Brazil. It does not issue NFS-e, and it does not cancel an NF-e.
 
-The orders created or changed while the store is connected appear in the Stackin panel with their number and status.
+In WooCommerce > Settings > Stackin you connect the store to one Stackin company and see its environment and what it still needs to issue an NF-e.
 
-It does not issue invoices.
+Once the store is connected, the checkout asks a buyer in Brazil for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. A setting makes the CPF or CNPJ optional. The answers are kept in your store, in the order and in the account of the customer, and go to Stackin only in the request that issues the NF-e.
+
+The first time a product is sold, the plugin adds it to the catalog of your company at Stackin, without any fiscal code. You fill in the NCM and the CFOP there; a CFOP with only its last three digits, such as 102, works for buyers in any state. Until then its orders wait: the plugin never guesses a fiscal code.
+
+The orders created or changed while the store is connected appear in the Stackin panel with their number, their status and what is missing.
 
 = What you need =
 
@@ -31,7 +35,8 @@ It does not issue invoices.
 2. Open WooCommerce > Settings > Stackin and click Connect with Stackin.
 3. On the page of Stackin, choose one company and the environment, and approve. Choose homologation to try it: it has no fiscal value.
 4. Back in the store, the tab shows the company, the environment and what the company still needs to issue an NF-e.
-5. Choose in the same tab whether a buyer in Brazil has to give a CPF or CNPJ.
+5. In the same tab, choose whether the NF-e is issued when the order is paid, which address it uses, and whether a buyer in Brazil has to give a CPF or CNPJ.
+6. At app.stackin.io, fill in the NCM and the CFOP of the products.
 
 To connect with an API key instead of the button, define STACKIN_API_KEY in wp-config.php.
 
@@ -39,7 +44,19 @@ To connect with an API key instead of the button, define STACKIN_API_KEY in wp-c
 
 = Does it issue the NF-e of my orders? =
 
-No. This version connects the store and collects the data. It issues no invoice, so it uses no invoice or credit of your Stackin account.
+Yes, when the order is paid: its status becomes processing or completed. An order on hold waits. Each NF-e counts in your Stackin plan. To issue only by hand, choose it in the settings tab and use Issue NF-e now in the actions of the order or of the list of orders.
+
+= Can it issue the same order twice? =
+
+Each attempt has a key that Stackin keeps for 24 hours, so a repeated request does not issue again. Before every request the plugin also asks Stackin whether the order already has a valid NF-e. When the outcome stays unknown after six tries, it stops and tells you to write to the support.
+
+= An order was not issued. Why? =
+
+The note of the order and the Stackin panel say what is missing, such as the CPF, part of the address or the fiscal codes of a product. After you correct it, the plugin tries again by itself for about two days. To try at once, or later, use Issue NF-e now or Try the NF-e again in the actions of the order. Orders with fees, with taxes added by the store, in another currency or for a buyer abroad are never issued by the plugin.
+
+= The NF-e takes long to be issued. =
+
+WordPress works in the background only when someone visits the site. In a store with few visits, set DISABLE_WP_CRON to true in wp-config.php and have the server call wp-cron.php every minute.
 
 = Does it work with the block checkout? =
 
@@ -63,17 +80,19 @@ A network with several stores is not supported yet.
 
 == External services ==
 
-This plugin connects to Stackin (api.stackin.io and sdk.stackin.io; its panel is at app.stackin.io), the service that will issue the invoices of the store.
+This plugin connects to Stackin (api.stackin.io and sdk.stackin.io; its panel is at app.stackin.io), the service that issues the invoices of the store.
 
 * When you click Connect, it sends the name of the site and the address of its admin callback, to register the store and ask for your approval.
 * Once the store is connected, it sends the title of the site, a random id of the store and the address that receives the notices of Stackin, so that the store appears in the Stackin panel. It sends them again once a day.
 * When the title of the site changes, it sends the new one.
 * When an order is created or its status changes in a connected store, it sends the id, the number and the status of the order, with the reason when the payment failed or the order was refunded or moved to the trash, so that the order appears in the Stackin panel.
+* When an order is paid, or when you choose Issue NF-e now, it sends what the NF-e needs: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, weight, freight, discount and payment method of the order. It then reads the result, and repeats an unanswered request for a few hours.
+* The first time a product is sold, it sends its name, SKU and price to the catalog of the company at Stackin.
 * It asks Stackin to remove the store when you disconnect, deactivate or delete the plugin.
 * When you click Open in the Stackin panel, it asks for a code that works once and sends your browser with it to app.stackin.io.
 * When you open the settings tab, it reads the company name, CNPJ and environment, and whether the company can issue.
 
-It sends nothing before you click Connect, and no data of your customers: not their names, documents, contacts or addresses, nor what they bought.
+It sends nothing before you click Connect. Data of your customers goes only in the request that issues an NF-e.
 
 Stackin sets the limits of its service: the production environment, for example, can depend on the plan of the company at Stackin. The plugin locks nothing by itself. Its settings tab shows what Stackin answers.
 
@@ -87,10 +106,19 @@ The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stacki
 
 == Upgrade Notice ==
 
+= 0.2.0 =
+It now issues the NF-e of each order when it is paid. To issue only by hand, choose it in WooCommerce > Settings > Stackin before the next sale.
+
 = 0.1.0 =
 First version. It connects the store and does not issue invoices.
 
 == Changelog ==
+
+= 0.2.0 =
+* Issues the NF-e when the order is paid, without issuing the same order twice.
+* Issue NF-e now and Try the NF-e again, in the order and in the list of orders.
+* Orders that wait say what is missing, and are tried again for about two days.
+* New products enter the catalog of the company at Stackin.
 
 = 0.1.0 =
 * Development version: plugin foundation, connection to Stackin, the fiscal fields of the checkout and the orders in the Stackin panel.

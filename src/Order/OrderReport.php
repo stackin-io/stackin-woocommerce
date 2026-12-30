@@ -16,6 +16,8 @@ use Stackin\WooCommerce\Connection\Api;
 use Stackin\WooCommerce\Connection\ConnectionError;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\KeepAlive;
+use Stackin\WooCommerce\Invoice\InvoiceState;
+use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\PanelClient;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ApiError;
@@ -115,7 +117,9 @@ final class OrderReport {
 	 * @param int $attempt  Which attempt this is.
 	 */
 	public function run( int $order_id, int $attempt = 1 ): void {
-		if ( null === $this->store->get() ) {
+		$connection = $this->store->get();
+
+		if ( null === $connection ) {
 			return;
 		}
 
@@ -131,7 +135,9 @@ final class OrderReport {
 		}
 
 		$account = $this->accounts->get()['id'];
-		$state   = OrderState::of( $order, $read_at );
+		$invoice = InvoiceState::of( $order );
+		$invoice = null !== $invoice && $invoice->belongs_to( $connection ) ? $invoice : null;
+		$state   = OrderState::of( $order, $read_at, $invoice, ! IssueSettings::is_automatic() );
 
 		try {
 			$this->api->call( PanelClient::class, static fn ( PanelClient $client ) => $client->put_order( $account, (string) $order_id, $state ) );

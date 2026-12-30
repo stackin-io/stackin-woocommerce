@@ -12,6 +12,7 @@ namespace Stackin\WooCommerce\Tests\Admin;
 use RuntimeException;
 use Stackin\WooCommerce\Admin\SettingsTab;
 use Stackin\WooCommerce\Checkout\FieldRules;
+use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use WP_UnitTestCase;
 use WPDieException;
@@ -260,6 +261,7 @@ final class SettingsTabTest extends WP_UnitTestCase {
 
 		$html = get_echo( array( $tab, 'render' ) );
 		$this->assertStringContainsString( FieldRules::REQUIRE_OPTION, $html );
+		$this->assertStringContainsString( IssueSettings::TRIGGER_OPTION, $html );
 		$this->assertLessThan( strpos( $html, 'formaction' ), strpos( $html, 'name="save"' ), 'The Enter key has to save, not to press the first action of the connection.' );
 		$this->assertArrayNotHasKey( 'hide_save_button', $GLOBALS );
 	}
@@ -278,10 +280,15 @@ final class SettingsTabTest extends WP_UnitTestCase {
 		$kit->connect();
 		$tab->save();
 		$this->assertFalse( FieldRules::requires_tax_id() );
+		$this->assertTrue( IssueSettings::is_automatic() );
 
-		$_POST[ FieldRules::REQUIRE_OPTION ] = '1';
+		$_POST[ FieldRules::REQUIRE_OPTION ]    = '1';
+		$_POST[ IssueSettings::TRIGGER_OPTION ] = IssueSettings::MANUAL;
+		$_POST[ IssueSettings::SERIES_OPTION ]  = '7';
 		$tab->save();
 		$this->assertTrue( FieldRules::requires_tax_id() );
+		$this->assertFalse( IssueSettings::is_automatic() );
+		$this->assertSame( '7', IssueSettings::series() );
 	}
 
 	/**

@@ -13,6 +13,7 @@ use ActionScheduler;
 use ActionScheduler_Store;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use DateTimeImmutable;
+use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\OrderFactory;
@@ -158,6 +159,20 @@ final class OrderReportTest extends WP_UnitTestCase {
 			'cancelled' => array( 'cancelled', 'cancelled', null ),
 			'refunded'  => array( 'refunded', 'cancelled', 'refunded' ),
 		);
+	}
+
+	/**
+	 * In a store that does not issue by itself a paid order waits for the merchant.
+	 */
+	public function test_reports_an_order_that_waits_for_the_merchant(): void {
+		update_option( IssueSettings::TRIGGER_OPTION, IssueSettings::MANUAL );
+		$order = OrderFactory::paid_order( array( array( OrderFactory::product(), 1 ) ) );
+		$this->kit->stackin->will_answer( 200, array() );
+
+		$this->report->run( $order->get_id() );
+
+		$this->assertSame( array( 'awaiting_manual', 'waits_for_click' ), array( $this->bodies()[0]['status'], $this->bodies()[0]['reason_code'] ) );
+		$this->assertSame( $order->get_edit_order_url(), $this->bodies()[0]['fix_url'] );
 	}
 
 	/**

@@ -37,6 +37,20 @@ One section per release, in the format of [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- The NF-e of an order is issued when the order is paid, with a key that keeps a repeated request from issuing twice. An unanswered request goes again for a few hours, and the result comes from Stackin by webhook or by reading. The settings tab chooses when to issue, the address and the series.
+- An order that cannot be issued says why, in its notes and in the Stackin panel.
+- Issue NF-e now and Try the NF-e again in the actions of the order, and in the bulk actions of the list of orders in both storages.
+- A second look at the orders that wait for a correction, eight times over about two days.
+- The reason of a rejection comes from what Stackin explains about it.
+- A product sold for the first time enters the catalog of the company at Stackin, without fiscal codes.
+- A CFOP that does not fit the state of the buyer says how to correct it.
+
+## [0.1.0] - 2026-12-29
+
 ### Added
 
 - Orders of a connected store in the Stackin panel, with their number and status, sent in the background after each change and tried again when Stackin does not answer. A new title of the site is sent soon after the change.

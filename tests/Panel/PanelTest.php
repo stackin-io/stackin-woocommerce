@@ -58,7 +58,7 @@ final class PanelTest extends WP_UnitTestCase {
 
 		$endpoint = json_decode( (string) $requests[2]->getBody(), true );
 		$this->assertSame( self::URL, $endpoint['url'] );
-		$this->assertSame( array( 'integration.disconnect' ), $endpoint['events'] );
+		$this->assertSame( Panel::EVENTS, $endpoint['events'] );
 		$this->assertSame( 64, strlen( $endpoint['secret'] ) );
 		$this->assertSame( $endpoint['secret'], $kit->accounts->webhook_secret() );
 		$this->assertStringNotContainsString( $endpoint['secret'], (string) wp_json_encode( get_option( AccountStore::OPTION ) ) );
@@ -83,12 +83,12 @@ final class PanelTest extends WP_UnitTestCase {
 		$kit = $this->registered();
 		$kit->stackin
 			->will_answer( 200, array() )
-			->will_answer( 200, array( array( 'events' => array( 'invoice.authorized' ) ) + $this->endpoint( 'hook-1' ) ) )
+			->will_answer( 200, array( array( 'events' => array( 'integration.disconnect' ) ) + $this->endpoint( 'hook-1' ) ) )
 			->will_answer( 200, array() );
 
 		$this->assertSame( array(), $kit->panel->sync() );
 		$this->assertSame( 'PATCH', $kit->stackin->requests()[2]->getMethod() );
-		$this->assertSame( '{"events":["integration.disconnect"]}', (string) $kit->stackin->requests()[2]->getBody() );
+		$this->assertSame( '{"events":["integration.disconnect","invoice.authorized","invoice.rejected","invoice.cancelled"]}', (string) $kit->stackin->requests()[2]->getBody() );
 	}
 
 	/**
@@ -311,7 +311,7 @@ final class PanelTest extends WP_UnitTestCase {
 		return array(
 			'id'        => $id,
 			'url'       => $url,
-			'events'    => array( 'integration.disconnect' ),
+			'events'    => Panel::EVENTS,
 			'is_active' => true,
 		);
 	}

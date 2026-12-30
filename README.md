@@ -16,11 +16,11 @@
 
 # Stackin NF-e for WooCommerce
 
-WordPress plugin that will issue the NF-e (nota fiscal eletronica) of paid WooCommerce orders through the [Stackin](https://stackin.io) API. Stackin builds, signs and sends the document; the plugin never handles a certificate, XML or the SEFAZ.
+WordPress plugin that issues the NF-e (nota fiscal eletronica) of paid WooCommerce orders through the [Stackin](https://stackin.io) API. Stackin builds, signs and sends the document; the plugin never handles a certificate, XML or the SEFAZ.
 
-> **Em portugues:** plugin WordPress que vai emitir a NF-e dos pedidos pagos do WooCommerce pela API da Stackin, sem lidar com certificado digital, XML ou SEFAZ.
+> **Em portugues:** plugin WordPress que emite a NF-e dos pedidos pagos do WooCommerce pela API da Stackin, sem lidar com certificado digital, XML ou SEFAZ.
 
-**Status: connection, checkout fields and order list.** Version 0.1.0 connects the store to a Stackin company, asks the buyer for the fiscal data, shows the orders in the Stackin panel, and does not issue invoices.
+**Status: issues the NF-e of paid orders.** For companies of the Simples Nacional and the MEI that sell goods to buyers in Brazil. Start in homologation, which has no fiscal value.
 
 ## Download
 
@@ -38,6 +38,7 @@ The link always serves the zip of the newest [release](https://github.com/stacki
 - It declares its compatibility with high-performance order storage and with the cart and checkout blocks.
 - **WooCommerce > Settings > Stackin** connects the store to one Stackin company and shows its environment and what it still needs to issue an NF-e. The store then appears in the integrations of the company at app.stackin.io. Nothing goes to Stackin before the merchant clicks Connect.
 - The checkout of a connected store asks for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. See [Checkout fields](#checkout-fields).
+- When an order is paid, a background job issues its NF-e. See [Issuing](#issuing).
 - Each order created or changed while the store is connected appears in the integration of the store at app.stackin.io. See [Orders in the Stackin panel](#orders-in-the-stackin-panel).
 - It carries the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and Guzzle under its own namespace, so another plugin can load a different Guzzle.
 
@@ -54,7 +55,7 @@ The merchant approves the connection on a Stackin page (OAuth2 with PKCE) and pi
   ```
 
 - Connecting lists the store in the Stackin panel and registers its webhook address, `/wp-json/stackin/v1/webhook`, with a random secret. A public HTTPS site is needed for the webhook; without it the settings tab says so. A daily job repairs both.
-- The route accepts only a delivery signed by Stackin in the last five minutes, ignores a repeated one and what is about another store, and handles the rest in the background. Today it handles one event: the disconnection asked for in the Stackin panel.
+- The route accepts only a delivery signed by Stackin in the last five minutes, ignores a repeated one and what is about another store, and handles the rest in the background. It handles the disconnection asked for in the Stackin panel, and the notices that an NF-e was authorized, rejected or cancelled. A notice only makes the plugin read the invoice at Stackin.
 - Deactivating the plugin takes the store out of the panel and removes the webhook address. The connection stays, and activating the plugin again restores both.
 - Disconnecting, or deleting the plugin, revokes the connection at Stackin.
 - The connection belongs to the address of the site. On a copy with another address the plugin sends nothing, and disconnecting it does not touch the original store.
@@ -68,19 +69,40 @@ The fields appear in the classic and in the block checkout once the store is con
 - The CPF or CNPJ is required, unless **Require a CPF or CNPJ** is unticked in the settings tab. A CNPJ with letters is accepted.
 - The state registration (IE) is required from a buyer who ticks that they pay ICMS, and is optional for the others.
 - The payment page of an order created by the merchant does not ask for these fields.
-- The answers are stored in the order and in the account of the customer, under the same names in both checkouts. They are not sent to Stackin.
+- The answers are stored in the order and in the account of the customer, under the same names in both checkouts. They go to Stackin only in the request that issues the NF-e.
 - With [Brazilian Market on WooCommerce](https://wordpress.org/plugins/woocommerce-extra-checkout-fields-for-brazil/) active, its own fields stay in the classic checkout and this plugin adds none there. When the checkout page of the store is the block checkout, where Brazilian Market has no fields, this plugin adds its own.
 - The texts are in English. The translation to Brazilian Portuguese is [#19](https://github.com/stackin-io/stackin-woocommerce/issues/19).
 
+## Issuing
+
+An order that becomes paid (processing, completed, or a paid status of another plugin) queues one job of Action Scheduler. An order on hold does not. With **Issue the NF-e** set to the manual option in the settings tab, no order issues by itself.
+
+The job, one process at a time for each order:
+
+1. asks Stackin whether the order already has a valid NF-e, and takes that one;
+2. checks that the company can issue and is of the Simples Nacional or the MEI;
+3. finds the item of each product in the catalog of the company, or adds it with its name, SKU and price. The plugin never sends a fiscal code: the NCM and the CFOP are filled in at Stackin, once for each product and environment. A CFOP with only its last three digits, such as 102, gets its first digit from the state of the buyer; one with four digits works only for its destination;
+4. sends the request with the key `woocommerce:{store}:order:{order}:{attempt}`.
+
+The answer never makes an NF-e authorized. The status comes from Stackin, after its notice or after 30 minutes, and each change adds a note to the order.
+
+**When the outcome is not known** (no answer, 402, 408, 409, 425, 429 or 5xx) the same request goes again with the same key after 15, 30, 60, 120 and 240 minutes. It stays encrypted in the order until then. When Stackin names a document that may exist, the plugin asks the SEFAZ about it and never sends the request again while it may be there; only when the SEFAZ does not have it does another attempt start. After six tries the plugin stops and asks the merchant to write to the support.
+
+**An order waits** when something is missing: the document or the address of the buyer, the fiscal codes of a product, or what the company needs to issue. The plugin looks at it again by itself after 10, 20, 40, 80, 160, 320, 640 and 1280 minutes, at most ten orders in each run, and then only when the merchant asks. It is also held, without another look, when the plugin cannot write it as an NF-e: fees, taxes added by the store, another currency, a buyer abroad, a refund, a deleted product, or a total that does not add up.
+
+**Issue NF-e now** and **Try the NF-e again** are in the actions of the order, and the first one also in the bulk actions of the list of orders. They work for an unpaid or a refunded order too, which never issue by themselves, and not for a cancelled one. After a rejection the note says what Stackin explains about it; trying again uses a new key only after Stackin confirms that the order has no valid NF-e.
+
+A store with few visits needs a real cron, because WordPress runs its jobs only during a visit: `define( 'DISABLE_WP_CRON', true );` in `wp-config.php`, and `wp-cron.php` called every minute by the server.
+
 ## Orders in the Stackin panel
 
-When an order is created or its status changes, a background job of Action Scheduler sends its number and its status to Stackin. Nothing about the buyer, the products or the amounts is sent.
+When an order is created or its status changes, a background job of Action Scheduler sends its number, its status and, when it waits, the reason and the page that solves it. The report has no data of the buyer and no amount; a reason can name a product.
 
 | Order in WooCommerce | Status in the panel |
 |---|---|
 | Pending payment, on hold, failed | Awaiting payment |
-| Processing, completed | Received |
-| Cancelled, refunded, in the trash | Cancelled |
+| Processing, completed | The status of the NF-e: received, issuing, authorized, rejected, failed, or what it waits for. In a store that issues manually, awaiting the merchant |
+| Cancelled, refunded, in the trash | Cancelled, or authorized while its NF-e is still valid |
 | A status added by another plugin | Received when the order is paid, awaiting payment otherwise |
 
 - Each report carries the whole state of the order, so a repeated one changes nothing. Drafts of the checkout are not sent.
@@ -96,7 +118,7 @@ When an order is created or its status changes, a background job of Action Sched
 | WooCommerce | 8.9 | 11.4 |
 | PHP | 8.1 | 8.5 |
 
-The version that issues will also need a public site on HTTPS: Stackin sends the result of each invoice by webhook, refuses an address that is not public HTTPS, and follows no redirect.
+A public site on HTTPS gets the result of each NF-e at once, by webhook. Stackin refuses an address that is not public HTTPS and follows no redirect; on such a site the plugin asks for the result one minute after the request.
 
 ## Quick start
 
@@ -122,15 +144,15 @@ composer test
 
 ## Roadmap
 
-Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: mapping an order to an NF-e, issuing on a paid order, the DANFE in the order screen, cancellation and the wordpress.org submission.
+Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: the DANFE in the order screen, cancellation and the wordpress.org submission.
 
-Issuing a homologation NF-e from a local order is not possible until the order mapping ([#11](https://github.com/stackin-io/stackin-woocommerce/issues/11)) and the issuing job ([#12](https://github.com/stackin-io/stackin-woocommerce/issues/12)) land. Until then the panel shows no invoice for an order. The tests use a fake Stackin and signed webhook deliveries, and never reach the network.
+The tests use a fake Stackin and signed webhook deliveries, and never reach the network.
 
-### Limits of the planned first version
+### Limits
 
-These cases stay out of the first version that issues:
+The plugin does not cover:
 
-- NFS-e. Only the NF-e of goods is planned.
+- NFS-e. It issues only the NF-e of goods.
 - Companies outside the Simples Nacional, DIFAL, and sales to resellers.
 - Return invoices. A partial refund does not cancel the NF-e.
 - A fiscal classification for each product variation. A variation uses its parent product's.

@@ -13,6 +13,7 @@ use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 
@@ -53,5 +54,6 @@ final class Uninstaller {
 		delete_option( Authorization::CLIENT_OPTION );
 		delete_option( AccountStore::OPTION );
 		delete_option( FieldRules::REQUIRE_OPTION );
+		IssueSettings::delete();
 	}
 }

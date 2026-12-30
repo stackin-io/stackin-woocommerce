@@ -10,7 +10,10 @@ declare( strict_types=1 );
 namespace Stackin\WooCommerce;
 
 use Automattic\WooCommerce\Utilities\FeaturesUtil;
+use Stackin\WooCommerce\Admin\OrderActions;
 use Stackin\WooCommerce\Admin\SettingsTab;
+use Stackin\WooCommerce\Buyer\BrazilianMarket;
+use Stackin\WooCommerce\Buyer\OwnFields;
 use Stackin\WooCommerce\Checkout\BlockCheckout;
 use Stackin\WooCommerce\Checkout\ClassicCheckout;
 use Stackin\WooCommerce\Checkout\FieldRules;
@@ -21,6 +24,11 @@ use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Connection\KeepAlive;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Invoice\Catalog;
+use Stackin\WooCommerce\Invoice\InvoiceJob;
+use Stackin\WooCommerce\Invoice\Issuer;
+use Stackin\WooCommerce\Invoice\OrderReader;
+use Stackin\WooCommerce\Invoice\SecondLook;
 use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
@@ -97,6 +105,8 @@ final class Plugin {
 		KeepAlive::unschedule();
 		WebhookJob::unschedule();
 		OrderReport::unschedule();
+		InvoiceJob::unschedule();
+		SecondLook::unschedule();
 
 		if ( array() === $this->requirements()->unmet() ) {
 			require_once $this->libraries();
@@ -130,12 +140,19 @@ final class Plugin {
 		$panel         = $this->panel( $store );
 		$accounts      = new AccountStore( new Cipher() );
 		$authorization = new Authorization( $store, new DatabaseLock(), new OAuthServer(), $api );
+		$report        = new OrderReport( $store, $api, $accounts );
+		$reader        = new OrderReader( array( new OwnFields(), new BrazilianMarket() ) );
+		$issuer        = new Issuer( $api, $accounts, new Cipher(), new Catalog( $api ), $reader );
+		$invoices      = new InvoiceJob( $store, $issuer, $report );
 
 		( new SettingsTab( $store, $authorization, $api, $panel, $accounts ) )->register();
 		( new KeepAlive( $store, $panel ) )->register();
 		( new WebhookRoute( $store, $accounts, new DatabaseLock( 5, 'webhook' ) ) )->register();
 		( new WebhookJob( $store, $authorization, $panel ) )->register();
-		( new OrderReport( $store, $api, $accounts ) )->register();
+		$report->register();
+		$invoices->register();
+		( new SecondLook( $store, $invoices ) )->register();
+		( new OrderActions( $invoices ) )->register();
 		( new BlockCheckout( new FieldRules( $store ) ) )->register();
 		( new ClassicCheckout( new FieldRules( $store ) ) )->register();
 	}

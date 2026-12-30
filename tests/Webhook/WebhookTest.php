@@ -11,6 +11,7 @@ namespace Stackin\WooCommerce\Tests\Webhook;
 
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Connection\KeepAlive;
+use Stackin\WooCommerce\Invoice\InvoiceJob;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\SignedWebhook;
@@ -180,8 +181,23 @@ final class WebhookTest extends WP_UnitTestCase {
 			'other platform'    => array( 'integration.disconnect', array( 'provider' => 'shopify' ), array() ),
 			'other environment' => array( 'integration.disconnect', array(), array( 'environment' => 'production' ) ),
 			'other company'     => array( 'integration.disconnect', array(), array( 'company_id' => '00000000-0000-4000-8000-000000000002' ) ),
-			'other event'       => array( 'invoice.authorized', array(), array() ),
+			'other event'       => array( 'invoice.created', array(), array() ),
+			'other invoice'     => array( 'invoice.authorized', array(), array() ),
+			'invoice of other'  => array( 'invoice.authorized', array( 'external_reference' => 'woocommerce:outra:order:42' ), array() ),
 		);
+	}
+
+	/**
+	 * A notice about an invoice only queues the reading of its order, whatever it says.
+	 */
+	public function test_queues_the_reading_of_an_invoice(): void {
+		$data = array( 'external_reference' => "woocommerce:{$this->kit->accounts->get()['id']}:order:42" );
+
+		$this->assertAnswer( 200, 'queued', $this->send( $this->delivery( 'invoice.authorized', $data ) ) );
+		$this->assertAnswer( 200, 'repeated', $this->send( $this->delivery( 'invoice.cancelled', $data ) ) );
+		$this->assertSame( array(), $this->jobs() );
+		$this->assertTrue( as_has_scheduled_action( InvoiceJob::CHECK, array( 42 ), KeepAlive::GROUP ) );
+		$this->assertSame( array(), $this->kit->stackin->requests() );
 	}
 
 	/**
