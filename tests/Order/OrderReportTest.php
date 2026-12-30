@@ -114,6 +114,35 @@ final class OrderReportTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The text of the reason goes out in the language of the site, not of the user who runs the job.
+	 */
+	public function test_reports_in_the_language_of_the_site(): void {
+		$order = $this->order();
+		$order->set_status( 'refunded' );
+		$order->save();
+		$this->kit->stackin->will_answer( 200, array() );
+		$site = static fn (): string => 'pt_BR';
+		add_filter( 'locale', $site );
+		wp_set_current_user(
+			self::factory()->user->create(
+				array(
+					'role'   => 'administrator',
+					'locale' => 'en_US',
+				)
+			)
+		);
+		set_current_screen( 'dashboard' );
+		unload_textdomain( 'stackin-nfe-for-woocommerce' );
+
+		$this->report->run( $order->get_id() );
+
+		remove_filter( 'locale', $site );
+		unset( $GLOBALS['current_screen'] );
+		unload_textdomain( 'stackin-nfe-for-woocommerce' );
+		$this->assertSame( 'O pedido foi reembolsado.', $this->bodies()[0]['reason_message'] );
+	}
+
+	/**
 	 * The report has the whole state, in the route of the store.
 	 *
 	 * @dataProvider states

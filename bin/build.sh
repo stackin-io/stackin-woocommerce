@@ -7,7 +7,8 @@ target="$root/build/$slug"
 
 cd "$root"
 rm -rf build
-mkdir -p "$target/languages"
+mkdir -p "$target"
+cp -R languages "$target/languages"
 
 for entry in "$slug.php" uninstall.php readme.txt LICENSE src vendor-prefixed; do
 	cp -R "$entry" "$target/"

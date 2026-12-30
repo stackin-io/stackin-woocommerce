@@ -54,8 +54,16 @@ final class Plugin {
 	 */
 	public function register(): void {
 		add_action( 'before_woocommerce_init', array( $this, 'declare_compatibility' ) );
+		add_action( 'init', array( $this, 'load_translations' ), 0 );
 		add_action( 'plugins_loaded', array( $this, 'boot' ) );
 		register_deactivation_hook( $this->file, array( $this, 'deactivate' ) );
+	}
+
+	/**
+	 * Loads the translations bundled in the plugin, in the language of the site or, in the admin, of the user.
+	 */
+	public function load_translations(): void {
+		load_plugin_textdomain( 'stackin-nfe-for-woocommerce', false, dirname( plugin_basename( $this->file ) ) . '/languages' );
 	}
 
 	/**
