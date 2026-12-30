@@ -133,7 +133,7 @@ final class OrderReportTest extends WP_UnitTestCase {
 			)
 		);
 		set_current_screen( 'dashboard' );
-		unload_textdomain( 'stackin-nfe-for-woocommerce' );
+		unload_textdomain( 'stackin-nfe-for-woocommerce', true );
 		$available                     = static fn ( array $languages ): array => array_merge( $languages, array( 'pt_BR' ) );
 		add_filter( 'get_available_languages', $available );
 		$original                      = $GLOBALS['wp_locale_switcher'];
@@ -147,7 +147,7 @@ final class OrderReportTest extends WP_UnitTestCase {
 		remove_filter( 'get_available_languages', $available );
 		remove_filter( 'locale', $site );
 		unset( $GLOBALS['current_screen'] );
-		unload_textdomain( 'stackin-nfe-for-woocommerce' );
+		unload_textdomain( 'stackin-nfe-for-woocommerce', true );
 		$this->assertSame( 'O pedido foi reembolsado.', $this->bodies()[0]['reason_message'] );
 	}
 

@@ -31,7 +31,7 @@ final class TranslationTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		add_filter( 'locale', array( $this, 'portuguese' ) );
-		unload_textdomain( self::DOMAIN );
+		unload_textdomain( self::DOMAIN, true );
 		( new Plugin( dirname( __DIR__ ) . '/stackin-nfe-for-woocommerce.php' ) )->load_translations();
 	}
 
@@ -40,7 +40,7 @@ final class TranslationTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		remove_filter( 'locale', array( $this, 'portuguese' ) );
-		unload_textdomain( self::DOMAIN );
+		unload_textdomain( self::DOMAIN, true );
 		parent::tear_down();
 	}
 
@@ -55,8 +55,8 @@ final class TranslationTest extends WP_UnitTestCase {
 	 * The text of a reason comes out in Portuguese.
 	 */
 	public function test_translates_the_reasons(): void {
-		$this->assertTrue( is_textdomain_loaded( self::DOMAIN ) );
 		$this->assertStringStartsWith( 'O pedido não está em reais.', ReasonText::reason( $this->state( HeldOrder::FOREIGN_CURRENCY ) ) );
+		$this->assertTrue( is_textdomain_loaded( self::DOMAIN ) );
 		$this->assertStringContainsString( 'O pedido não tem o CPF ou CNPJ do comprador.', ReasonText::reason( $this->state( HeldOrder::TAX_ID_MISSING ) ) );
 		$this->assertStringContainsString( 'O pedido não tem forma de pagamento.', ReasonText::reason( $this->state( HeldOrder::PAYMENT_METHOD_MISSING ) ) );
 		$this->assertStringContainsString( 'Depois de resolvido, escolha a NF-e nas ações do pedido.', ReasonText::reason( $this->state( HeldOrder::NAME_MISSING ) ) );
@@ -102,7 +102,7 @@ final class TranslationTest extends WP_UnitTestCase {
 	 */
 	public function test_other_languages_stay_in_english(): void {
 		remove_filter( 'locale', array( $this, 'portuguese' ) );
-		unload_textdomain( self::DOMAIN );
+		unload_textdomain( self::DOMAIN, true );
 
 		$this->assertStringStartsWith( 'The order is not in reais.', ReasonText::reason( $this->state( HeldOrder::FOREIGN_CURRENCY ) ) );
 	}
