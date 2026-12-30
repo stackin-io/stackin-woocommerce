@@ -18,20 +18,22 @@ defined( 'ABSPATH' ) || exit;
  */
 final class OrderMapper {
 
-	private const CURRENCY    = 'BRL';
-	private const INTERNET    = '2';
-	private const CIF         = '0';
-	private const NO_FREIGHT  = '9';
-	private const PICKUPS     = array( 'local_pickup', 'pickup_location' );
-	private const PAYMENTS    = array(
+	private const CURRENCY      = 'BRL';
+	private const PENDING_ITEMS = 100;
+	private const PENDING_TEXT  = 255;
+	private const INTERNET      = '2';
+	private const CIF           = '0';
+	private const NO_FREIGHT    = '9';
+	private const PICKUPS       = array( 'local_pickup', 'pickup_location' );
+	private const PAYMENTS      = array(
 		'cod'    => '01',
 		'cheque' => '02',
 		'bacs'   => '18',
 	);
-	private const OTHER       = '99';
-	private const OTHER_NAME  = 'Outros';
-	private const DESCRIPTION = 120;
-	private const TITLE       = 60;
+	private const OTHER         = '99';
+	private const OTHER_NAME    = 'Outros';
+	private const DESCRIPTION   = 120;
+	private const TITLE         = 60;
 
 	/**
 	 * Takes the settings of the store.
@@ -181,12 +183,64 @@ final class OrderMapper {
 		foreach ( array( HeldOrder::SERVICE_ITEM, HeldOrder::PRODUCT_DELETED, HeldOrder::PRODUCT_NOT_LISTED, HeldOrder::PRODUCT_INACTIVE, HeldOrder::PRODUCT_NOT_CLASSIFIED ) as $reason ) {
 			if ( isset( $found[ $reason ] ) ) {
 				$is_final = in_array( $reason, array( HeldOrder::SERVICE_ITEM, HeldOrder::PRODUCT_DELETED ), true );
+				$waits    = in_array( $reason, array( HeldOrder::PRODUCT_NOT_LISTED, HeldOrder::PRODUCT_NOT_CLASSIFIED ), true );
 
-				$held = new HeldOrder( $is_final ? HeldOrder::AWAITING_MANUAL : HeldOrder::PENDING_FISCAL_MAP, $reason, array_values( array_unique( $found[ $reason ] ) ) );
+				$held = new HeldOrder(
+					$is_final ? HeldOrder::AWAITING_MANUAL : HeldOrder::PENDING_FISCAL_MAP,
+					$reason,
+					array_values( array_unique( $found[ $reason ] ) ),
+					pending_items: $waits ? self::pending_items( $lines, $items ) : array()
+				);
 
 				throw $held;
 			}
 		}
+	}
+
+	/**
+	 * Products without an item or without a fiscal code, each one once.
+	 *
+	 * @param list<SaleLine>          $lines Product lines.
+	 * @param array<int, CatalogItem> $items Catalog item of each product.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function pending_items( array $lines, array $items ): array {
+		$found = array();
+
+		foreach ( $lines as $line ) {
+			$item    = $items[ $line->product_id ] ?? null;
+			$missing = $item?->missing() ?? array();
+			$code    = $item->code ?? '';
+
+			if ( null !== $item && array() === $missing ) {
+				continue;
+			}
+
+			$product = array(
+				'item_id'    => $item?->id,
+				'sku'        => self::short( '' === $code ? $line->sku : $code ),
+				'name'       => self::short( $item->name ?? '' ),
+				'order_name' => (string) self::short( $line->name ),
+				'missing'    => array_map( 'strtolower', $missing ),
+			);
+
+			if ( ! in_array( $product, $found, true ) ) {
+				$found[] = $product;
+			}
+		}
+
+		return array_slice( $found, 0, self::PENDING_ITEMS );
+	}
+
+	/**
+	 * Text in the length the panel takes, or null when it is empty.
+	 *
+	 * @param string $text Text.
+	 */
+	private static function short( string $text ): ?string {
+		$line = Text::line( $text, self::PENDING_TEXT );
+
+		return '' === $line ? null : $line;
 	}
 
 	/**

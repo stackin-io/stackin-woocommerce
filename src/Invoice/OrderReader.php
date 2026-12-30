@@ -131,7 +131,8 @@ final class OrderReader {
 				(float) $item->get_quantity(),
 				Money::cents( $item->get_subtotal() ),
 				Money::cents( $item->get_total() ),
-				$product instanceof WC_Product && $product->has_weight() ? (string) wc_get_weight( (float) $product->get_weight(), 'kg' ) : ''
+				$product instanceof WC_Product && $product->has_weight() ? (string) wc_get_weight( (float) $product->get_weight(), 'kg' ) : '',
+				$product instanceof WC_Product ? (string) $product->get_sku() : ''
 			);
 		}
 

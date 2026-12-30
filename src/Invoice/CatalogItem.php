@@ -26,13 +26,17 @@ final class CatalogItem {
 	 * @param string $ncm       NCM, empty when the item has none.
 	 * @param string $cfop      CFOP, empty when the item has none.
 	 * @param bool   $is_active Whether the item can be used.
+	 * @param string $code      Code of the item, empty when it has none.
+	 * @param string $name      Description of the item.
 	 */
 	public function __construct(
 		public readonly string $id,
 		public readonly string $kind,
 		public readonly string $ncm = '',
 		public readonly string $cfop = '',
-		public readonly bool $is_active = true
+		public readonly bool $is_active = true,
+		public readonly string $code = '',
+		public readonly string $name = ''
 	) {}
 
 	/**
@@ -43,7 +47,7 @@ final class CatalogItem {
 	public static function from_array( array $item ): self {
 		$text = static fn ( string $key ): string => is_scalar( $item[ $key ] ?? null ) ? trim( (string) $item[ $key ] ) : '';
 
-		return new self( $text( 'id' ), $text( 'kind' ), $text( 'ncm' ), $text( 'cfop' ), false !== ( $item['is_active'] ?? true ) );
+		return new self( $text( 'id' ), $text( 'kind' ), $text( 'ncm' ), $text( 'cfop' ), false !== ( $item['is_active'] ?? true ), $text( 'code' ), $text( 'description' ) );
 	}
 
 	/**

@@ -80,7 +80,8 @@ final class OrderState {
 			$fix_url = $order->get_edit_order_url();
 		}
 
-		return array(
+		$pending = InvoiceState::PENDING_FISCAL_MAP === $status ? $invoice->pending_items ?? array() : array();
+		$state   = array(
 			'external_order_number' => '' === $number ? null : $number,
 			'status'                => $status,
 			'reason_code'           => $reason[0] ?? null,
@@ -90,6 +91,8 @@ final class OrderState {
 			'next_attempt_at'       => 0 === $next ? null : gmdate( 'Y-m-d\TH:i:s\Z', $next ),
 			'updated_at'            => $read_at->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d\TH:i:s.u\Z' ),
 		);
+
+		return array() === $pending ? $state : $state + array( 'pending_items' => $pending );
 	}
 
 	/**

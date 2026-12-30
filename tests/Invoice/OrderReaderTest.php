@@ -65,6 +65,7 @@ final class OrderReaderTest extends WP_UnitTestCase {
 		$this->assertSame( 'Camiseta', $sale->lines[0]->name );
 		$this->assertSame( array( 10000, 10000 ), array( $sale->lines[0]->subtotal, $sale->lines[0]->total ) );
 		$this->assertSame( '0.3', $sale->lines[0]->weight );
+		$this->assertSame( $shirt->get_sku(), $sale->lines[0]->sku );
 	}
 
 	/**

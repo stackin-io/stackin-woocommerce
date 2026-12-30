@@ -40,26 +40,27 @@ final class InvoiceState {
 	/**
 	 * Takes the parts.
 	 *
-	 * @param string       $company_id      Company the state belongs to.
-	 * @param string       $environment     Environment the state belongs to.
-	 * @param string       $reference       Reference of the order at Stackin. It stays when the store gets another id there.
-	 * @param string       $status          One of the class constants.
-	 * @param int          $attempt         Number in the key of the request. It changes only for another NF-e.
-	 * @param int          $tries           How many times the current step got no answer.
-	 * @param bool         $is_sent         Whether a request left with the key of this attempt.
-	 * @param int          $sent_at         When the request last left.
-	 * @param string       $body            Encrypted request, kept only while it may be sent again.
-	 * @param string       $invoice_id      Id of the invoice at Stackin.
-	 * @param string       $access_key      Access key of the NF-e.
-	 * @param string       $document_id     Document that may exist at the SEFAZ, although Stackin got no answer.
-	 * @param list<string> $past_ids        Ids of the invoices of earlier attempts.
-	 * @param string       $reason          Code of the reason of the status.
-	 * @param list<string> $details         What the reason names.
-	 * @param string       $message         Text of Stackin about the reason.
-	 * @param string       $fix_url         Page of Stackin that solves it.
-	 * @param int          $looks           How many times the plugin looked again by itself at what the merchant has to correct.
-	 * @param string       $asked_for       How the order was when the merchant asked for its NF-e, empty when nobody did.
-	 * @param int          $next_attempt_at When the plugin works on the order again, zero for never.
+	 * @param string                     $company_id      Company the state belongs to.
+	 * @param string                     $environment     Environment the state belongs to.
+	 * @param string                     $reference       Reference of the order at Stackin. It stays when the store gets another id there.
+	 * @param string                     $status          One of the class constants.
+	 * @param int                        $attempt         Number in the key of the request. It changes only for another NF-e.
+	 * @param int                        $tries           How many times the current step got no answer.
+	 * @param bool                       $is_sent         Whether a request left with the key of this attempt.
+	 * @param int                        $sent_at         When the request last left.
+	 * @param string                     $body            Encrypted request, kept only while it may be sent again.
+	 * @param string                     $invoice_id      Id of the invoice at Stackin.
+	 * @param string                     $access_key      Access key of the NF-e.
+	 * @param string                     $document_id     Document that may exist at the SEFAZ, although Stackin got no answer.
+	 * @param list<string>               $past_ids        Ids of the invoices of earlier attempts.
+	 * @param string                     $reason          Code of the reason of the status.
+	 * @param list<string>               $details         What the reason names.
+	 * @param string                     $message         Text of Stackin about the reason.
+	 * @param string                     $fix_url         Page of Stackin that solves it.
+	 * @param int                        $looks           How many times the plugin looked again by itself at what the merchant has to correct.
+	 * @param string                     $asked_for       How the order was when the merchant asked for its NF-e, empty when nobody did.
+	 * @param int                        $next_attempt_at When the plugin works on the order again, zero for never.
+	 * @param list<array<string, mixed>> $pending_items Products the order waits for, as the panel takes them.
 	 */
 	public function __construct(
 		public readonly string $company_id,
@@ -81,7 +82,8 @@ final class InvoiceState {
 		public readonly string $fix_url = '',
 		public readonly int $looks = 0,
 		public readonly string $asked_for = '',
-		public readonly int $next_attempt_at = 0
+		public readonly int $next_attempt_at = 0,
+		public readonly array $pending_items = array()
 	) {}
 
 	/**
@@ -194,6 +196,7 @@ final class InvoiceState {
 				'message'         => '',
 				'fix_url'         => '',
 				'next_attempt_at' => 0,
+				'pending_items'   => array(),
 			)
 		);
 	}

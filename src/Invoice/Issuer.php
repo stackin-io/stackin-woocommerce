@@ -231,10 +231,11 @@ final class Issuer {
 			$body    = array( 'external_reference' => $state->reference ) + $mapper->body( $sale, $items, $state->is_asked( $order ) );
 		} catch ( HeldOrder $held ) {
 			$parts = array(
-				'reason'  => $held->reason,
-				'details' => $held->details,
-				'fix_url' => $held->fix_url,
-				'tries'   => 0,
+				'reason'        => $held->reason,
+				'details'       => $held->details,
+				'fix_url'       => $held->fix_url,
+				'pending_items' => $held->pending_items,
+				'tries'         => 0,
 			);
 			$this->move( $order, self::look_later( $order, $state->to( $held->status, $parts ) ) );
 

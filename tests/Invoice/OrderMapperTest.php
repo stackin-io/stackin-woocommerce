@@ -529,6 +529,75 @@ final class OrderMapperTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The panel gets each product that waits once, with its item and the codes it lacks, and none of the others.
+	 */
+	public function test_names_the_products_that_wait(): void {
+		$items = array(
+			1 => new CatalogItem( 'item-shirt', 'product', '61091000', '5102' ),
+			2 => new CatalogItem( 'item-cap', 'product', '65050022', '', true, 'BONE-1', 'Boné azul' ),
+			3 => new CatalogItem( 'item-pen', 'product' ),
+		);
+		$lines = array(
+			new SaleLine( 1, 'Camiseta', 1.0, 5000, 5000 ),
+			new SaleLine( 2, 'Boné', 1.0, 5000, 5000 ),
+			new SaleLine( 2, 'Boné', 1.0, 5000, 4000 ),
+			new SaleLine( 3, 'Caneta', 1.0, 1000, 1000, '', 'CAN-1' ),
+		);
+		$cap   = array(
+			'item_id'    => 'item-cap',
+			'sku'        => 'BONE-1',
+			'name'       => 'Boné azul',
+			'order_name' => 'Boné',
+			'missing'    => array( 'cfop' ),
+		);
+		$pen   = array(
+			'item_id'    => 'item-pen',
+			'sku'        => 'CAN-1',
+			'name'       => null,
+			'order_name' => 'Caneta',
+			'missing'    => array( 'ncm', 'cfop' ),
+		);
+
+		$this->assertSame( array( $cap, $pen ), self::pending( $lines, $items ) );
+
+		unset( $items[3] );
+		$absent = array_merge(
+			$pen,
+			array(
+				'item_id' => null,
+				'missing' => array(),
+			)
+		);
+
+		$this->assertSame( array( $cap, $absent ), self::pending( $lines, $items ) );
+	}
+
+	/**
+	 * A deactivated product is no matter of codes, and the panel gets only the text.
+	 */
+	public function test_names_no_product_to_classify_when_one_is_inactive(): void {
+		$items = array(
+			1 => new CatalogItem( 'item-shirt', 'product' ),
+			2 => new CatalogItem( 'item-cap', 'product', '65050022', '5102', false ),
+		);
+
+		$this->assertSame( array(), self::pending( SaleFactory::sale()->lines, $items ) );
+	}
+
+	/**
+	 * The panel takes up to 100 products, with names of up to 255 characters.
+	 */
+	public function test_keeps_the_limits_of_the_panel(): void {
+		$lines = array_map( static fn ( int $id ): SaleLine => new SaleLine( $id, str_repeat( 'ã', 300 ), 1.0, 1000, 1000 ), range( 1, 101 ) );
+		$items = array_map( static fn ( int $id ): CatalogItem => new CatalogItem( "item-{$id}", 'product' ), range( 0, 101 ) );
+
+		$pending = self::pending( $lines, $items );
+
+		$this->assertCount( 100, $pending );
+		$this->assertSame( 255, mb_strlen( $pending[0]['order_name'] ) );
+	}
+
+	/**
 	 * A line whose product was deleted waits for the merchant.
 	 */
 	public function test_holds_a_deleted_product(): void {
@@ -544,17 +613,47 @@ final class OrderMapperTest extends WP_UnitTestCase {
 	public function test_reads_an_item(): void {
 		$item = CatalogItem::from_array(
 			array(
-				'id'        => 'item-1',
-				'kind'      => 'product',
-				'ncm'       => null,
-				'cfop'      => '5102',
-				'is_active' => false,
+				'id'          => 'item-1',
+				'kind'        => 'product',
+				'ncm'         => null,
+				'cfop'        => '5102',
+				'is_active'   => false,
+				'code'        => 'CAM-1',
+				'description' => 'Camiseta',
 			)
 		);
 
+		$this->assertSame( array( 'CAM-1', 'Camiseta' ), array( $item->code, $item->name ) );
 		$this->assertSame( array( 'NCM' ), $item->missing() );
 		$this->assertFalse( $item->is_active );
 		$this->assertFalse( $item->is_service() );
+	}
+
+	/**
+	 * Products that a sale of some lines waits for.
+	 *
+	 * @param list<SaleLine>          $lines Lines.
+	 * @param array<int, CatalogItem> $items Catalog item of each product.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function pending( array $lines, array $items ): array {
+		$total = array_sum( array_column( $lines, 'total' ) );
+		$sale  = SaleFactory::sale(
+			array(
+				'lines'    => $lines,
+				'freight'  => 0,
+				'discount' => array_sum( array_column( $lines, 'subtotal' ) ) - $total,
+				'total'    => $total,
+			)
+		);
+
+		try {
+			( new OrderMapper() )->body( $sale, $items );
+		} catch ( HeldOrder $held ) {
+			return $held->pending_items;
+		}
+
+		self::fail( 'The order was not held.' );
 	}
 
 	/**
