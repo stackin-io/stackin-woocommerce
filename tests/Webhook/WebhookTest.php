@@ -258,6 +258,22 @@ final class WebhookTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Stackin signs again when it repeats a delivery. One click never issues twice, also when its job already ran.
+	 */
+	public function test_knows_a_click_that_was_handled(): void {
+		$order_id = OrderFactory::order( array( array( OrderFactory::product(), 1 ) ) )->get_id();
+		$data     = array( 'external_order_id' => (string) $order_id );
+		$click    = $this->delivery( 'integration.order_retry', $data );
+		$this->send( $click );
+		as_unschedule_all_actions( InvoiceJob::HOOK );
+
+		$again = $this->delivery( 'integration.order_retry', $data, signed_at: time() - 60 )->with_delivery_id( $click->delivery_id );
+
+		$this->assertAnswer( 200, 'repeated', $this->send( $again ) );
+		$this->assertFalse( as_has_scheduled_action( InvoiceJob::HOOK, array( $order_id, true ), KeepAlive::GROUP ) );
+	}
+
+	/**
 	 * Events of the buttons.
 	 *
 	 * @return array<string, array{0: string}>

@@ -581,24 +581,28 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A click that ends in the same state, or that issues nothing, is still reported, with a later moment. The panel waits for that.
+	 * A click that ends in the same state, or that issues nothing, still reaches the panel, each time with a later moment. The panel waits for that.
 	 */
 	public function test_reports_a_click_that_changes_nothing(): void {
-		$order = OrderFactory::paid_order( array( array( $this->product, 1 ) ) );
-		$this->prepare();
-		$this->kit->invoices->run( $order->get_id() );
-		$first = $this->report( $order );
+		$order  = OrderFactory::paid_order( array( array( $this->product, 1 ) ) );
+		$report = new OrderReport( $this->kit->store, $this->kit->api, $this->kit->accounts );
+		$sent   = array();
 
-		$this->finish_jobs( OrderReport::HOOK );
-		$this->prepare();
-		$this->kit->invoices->run( $order->get_id(), true );
-		$second = $this->report( $order );
+		foreach ( array( false, true ) as $is_manual ) {
+			$this->finish_jobs( OrderReport::HOOK );
+			$this->prepare();
+			$this->kit->invoices->run( $order->get_id(), $is_manual );
+			$this->assertTrue( as_has_scheduled_action( OrderReport::HOOK, array( $order->get_id() ), 'stackin' ) );
 
-		$this->assertTrue( as_has_scheduled_action( OrderReport::HOOK, array( $order->get_id() ), 'stackin' ) );
-		$this->assertSame( array( 'pending_tax_id', $first['reason_code'] ), array( $second['status'], $second['reason_code'] ) );
-		$this->assertGreaterThan( $first['updated_at'], $second['updated_at'] );
+			$this->kit->stackin->will_answer( 200, array() );
+			$report->run( $order->get_id() );
+			$this->assertSame( 0, $this->kit->stackin->pending() );
+			$sent[] = json_decode( (string) array_reverse( $this->kit->stackin->requests() )[0]->getBody(), true );
+		}
 
-		$this->finish_jobs( OrderReport::HOOK );
+		$this->assertSame( array( 'pending_tax_id', 'pending_tax_id' ), array_column( $sent, 'status' ) );
+		$this->assertGreaterThan( $sent[0]['updated_at'], $sent[1]['updated_at'] );
+
 		( new WC_Order( $order->get_id() ) )->update_status( 'cancelled' );
 		$this->finish_jobs( OrderReport::HOOK );
 		$this->kit->invoices->run( $order->get_id(), true );
