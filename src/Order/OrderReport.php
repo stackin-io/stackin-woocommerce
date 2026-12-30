@@ -137,7 +137,16 @@ final class OrderReport {
 		$account = $this->accounts->get()['id'];
 		$invoice = InvoiceState::of( $order );
 		$invoice = null !== $invoice && $invoice->belongs_to( $connection ) ? $invoice : null;
-		$state   = OrderState::of( $order, $read_at, $invoice, ! IssueSettings::is_automatic() );
+
+		$switched = switch_to_locale( get_locale() );
+
+		try {
+			$state = OrderState::of( $order, $read_at, $invoice, ! IssueSettings::is_automatic() );
+		} finally {
+			if ( $switched ) {
+				restore_previous_locale();
+			}
+		}
 
 		try {
 			$this->api->call( PanelClient::class, static fn ( PanelClient $client ) => $client->put_order( $account, (string) $order_id, $state ) );

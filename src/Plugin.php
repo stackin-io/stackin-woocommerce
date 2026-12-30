@@ -34,6 +34,7 @@ use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 use Stackin\WooCommerce\Webhook\WebhookJob;
 use Stackin\WooCommerce\Webhook\WebhookRoute;
+use WP_Textdomain_Registry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -54,8 +55,20 @@ final class Plugin {
 	 */
 	public function register(): void {
 		add_action( 'before_woocommerce_init', array( $this, 'declare_compatibility' ) );
+		add_action( 'init', array( $this, 'load_translations' ), 0 );
 		add_action( 'plugins_loaded', array( $this, 'boot' ) );
 		register_deactivation_hook( $this->file, array( $this, 'deactivate' ) );
+	}
+
+	/**
+	 * Tells WordPress where the translations bundled in the plugin are. It loads them when the first text is needed, in the language of the site or, in the admin, of the user.
+	 */
+	public function load_translations(): void {
+		global $wp_textdomain_registry;
+
+		if ( $wp_textdomain_registry instanceof WP_Textdomain_Registry ) {
+			$wp_textdomain_registry->set_custom_path( 'stackin-nfe-for-woocommerce', plugin_dir_path( $this->file ) . 'languages' );
+		}
 	}
 
 	/**

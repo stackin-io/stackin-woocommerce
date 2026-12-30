@@ -71,7 +71,7 @@ The fields appear in the classic and in the block checkout once the store is con
 - The payment page of an order created by the merchant does not ask for these fields.
 - The answers are stored in the order and in the account of the customer, under the same names in both checkouts. They go to Stackin only in the request that issues the NF-e.
 - With [Brazilian Market on WooCommerce](https://wordpress.org/plugins/woocommerce-extra-checkout-fields-for-brazil/) active, its own fields stay in the classic checkout and this plugin adds none there. When the checkout page of the store is the block checkout, where Brazilian Market has no fields, this plugin adds its own.
-- The texts are in English. The translation to Brazilian Portuguese is [#19](https://github.com/stackin-io/stackin-woocommerce/issues/19).
+- The texts are in English, and come in Brazilian Portuguese when the language of the site is Português do Brasil. The files are in `languages/`. The text of an order that waits, sent to the Stackin panel, uses the language of the site. An order that was already held keeps its old text until the plugin looks at it again.
 
 ## Issuing
 
