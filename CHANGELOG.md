@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1 — 2026-12-30
+
+### Features
+- **i18n:** ship the Brazilian Portuguese translation in the plugin (#70) (#71)
+
 ## v0.2.0 — 2026-12-30
 
 ### Features
