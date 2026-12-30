@@ -18,6 +18,7 @@ use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\OrderFactory;
 use WC_Order;
+use WP_Locale_Switcher;
 use WP_UnitTestCase;
 
 /**
@@ -111,6 +112,43 @@ final class OrderReportTest extends WP_UnitTestCase {
 
 		$this->assertSame( array(), $this->waiting() );
 		$this->assertSame( array(), $this->kit->stackin->requests() );
+	}
+
+	/**
+	 * The text of the reason goes out in the language of the site, not of the user who runs the job.
+	 */
+	public function test_reports_in_the_language_of_the_site(): void {
+		$order = $this->order();
+		$order->set_status( 'refunded' );
+		$order->save();
+		$this->kit->stackin->will_answer( 200, array() );
+		$site = static fn (): string => 'pt_BR';
+		add_filter( 'locale', $site );
+		wp_set_current_user(
+			self::factory()->user->create(
+				array(
+					'role'   => 'administrator',
+					'locale' => 'en_US',
+				)
+			)
+		);
+		set_current_screen( 'dashboard' );
+		unload_textdomain( 'stackin-nfe-for-woocommerce', true );
+		$available                     = static fn ( array $languages ): array => array_merge( $languages, array( 'pt_BR' ) );
+		add_filter( 'get_available_languages', $available );
+		$original                      = $GLOBALS['wp_locale_switcher'];
+		$GLOBALS['wp_locale_switcher'] = new WP_Locale_Switcher();
+		$GLOBALS['wp_locale_switcher']->init();
+
+		$this->report->run( $order->get_id() );
+
+		remove_filter( 'locale', array( $GLOBALS['wp_locale_switcher'], 'filter_locale' ) );
+		$GLOBALS['wp_locale_switcher'] = $original;
+		remove_filter( 'get_available_languages', $available );
+		remove_filter( 'locale', $site );
+		unset( $GLOBALS['current_screen'] );
+		unload_textdomain( 'stackin-nfe-for-woocommerce', true );
+		$this->assertSame( 'O pedido foi reembolsado.', $this->bodies()[0]['reason_message'] );
 	}
 
 	/**

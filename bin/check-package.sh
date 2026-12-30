@@ -23,7 +23,7 @@ if [ "$(ls -A "$work")" != "$slug" ]; then
 	fail "the zip must hold only the folder $slug"
 fi
 
-for file in "$slug.php" uninstall.php readme.txt LICENSE composer.json src/Plugin.php vendor-prefixed/autoload.php "languages/$slug.pot"; do
+for file in "$slug.php" uninstall.php readme.txt LICENSE composer.json src/Plugin.php vendor-prefixed/autoload.php "languages/$slug.pot" "languages/$slug-pt_BR.po" "languages/$slug-pt_BR.mo"; do
 	[ -f "$package/$file" ] || fail "$file is missing"
 done
 

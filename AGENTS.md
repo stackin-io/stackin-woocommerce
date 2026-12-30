@@ -14,7 +14,7 @@ Rules an AI agent (or a new contributor) follows in this repository.
 - Airy bodies: a blank line before and after `if`, `for`, `foreach`, `while`, `switch` and `try`, and before the closing `return` or `throw` of a body with three or more statements. No blank line right after a block header.
 - Orders are read and written through the WooCommerce CRUD API (`wc_get_order`, `get_meta`, `update_meta_data`, `save`), never `get_post_meta`: the plugin supports custom order tables.
 - Every form handler checks the capability and a nonce, sanitizes the input and escapes the output. SQL goes through `$wpdb->prepare`. No `eval`, no `exec`.
-- User-facing strings are in English and go through the text domain `stackin-nfe-for-woocommerce`.
+- User-facing strings are in English and go through the text domain `stackin-nfe-for-woocommerce`. A new or changed string goes to `languages/stackin-nfe-for-woocommerce.pot` and to the Brazilian Portuguese `.po`, and the `.mo` is compiled again with `msgfmt`.
 - Never commit a secret. Tokens, keys and buyer data stay out of logs, order notes, exceptions and fixtures.
 
 ## WordPress

@@ -137,7 +137,7 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 | The text domain is the slug | [How to Internationalize Your Plugin](https://developer.wordpress.org/plugins/internationalization/how-to-internationalize-your-plugin/) | `Text Domain` of the header; PHPCS `WordPress.WP.I18n` |
 | Text and domain are literal strings; variables enter by placeholder, with a `translators:` comment | [How to Internationalize Your Plugin](https://developer.wordpress.org/plugins/internationalization/how-to-internationalize-your-plugin/) | PHPCS `WordPress.WP.I18n`; `src/Requirements.php` |
 | A translation is input: escape it | [Internationalization Security](https://developer.wordpress.org/plugins/internationalization/security/) | PHPCS `EscapeOutput` |
-| Brazilian Portuguese translation | [Localization](https://developer.wordpress.org/plugins/internationalization/localization/) | **Open**: [#19](https://github.com/stackin-io/stackin-woocommerce/issues/19) |
+| Brazilian Portuguese translation | [Localization](https://developer.wordpress.org/plugins/internationalization/localization/) | `languages/stackin-nfe-for-woocommerce-pt_BR.po` and `.mo`, loaded on `init` by `Plugin::load_translations()`; `tests/TranslationTest.php` |
 
 ## External service
 
@@ -163,7 +163,7 @@ Source: [How Your Readme.txt Works](https://developer.wordpress.org/plugins/word
 | Short description of at most 150 characters, without markup | `readme.txt` |
 | 1 to 5 tags | 5 tags |
 | `Tested up to` is a released version of WordPress, numbers only | 7.2, the current one |
-| `Stable tag` is the version of the header, never `trunk` | 0.2.0 in both |
+| `Stable tag` is the version of the header, never `trunk` | 0.2.1 in both |
 | Contributors are wordpress.org user names | `stackinio`, the account of the company |
 | Every sentence is true for the version it ships with | `AGENTS.md` |
 
