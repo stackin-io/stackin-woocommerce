@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.2.0 — 2026-12-30
+
+### Features
+- **invoice:** look again at held orders and issue by hand (#13) (#64)
+- **invoice:** issue the NF-e of paid orders (#12) (#63)
+- **invoice:** map an order to the NF-e request (#11) (#62)
+
+### Bug Fixes
+- **invoice:** explain a CFOP of another destination and set 0.2.0 (#65) (#66)
+
+### Docs
+- **readme:** the download link serves the newest release (#59) (#60)
+
 ## v0.1.0 — 2026-12-29
 
 ### Features
