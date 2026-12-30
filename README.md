@@ -81,7 +81,7 @@ The job, one process at a time for each order:
 
 1. asks Stackin whether the order already has a valid NF-e, and takes that one;
 2. checks that the company can issue and is of the Simples Nacional or the MEI;
-3. finds the item of each product in the catalog of the company, or adds it with its name, SKU and price. The plugin never sends a fiscal code: the NCM and the CFOP are filled in at Stackin, once for each product and environment;
+3. finds the item of each product in the catalog of the company, or adds it with its name, SKU and price. The plugin never sends a fiscal code: the NCM and the CFOP are filled in at Stackin, once for each product and environment. A CFOP with only its last three digits, such as 102, gets its first digit from the state of the buyer; one with four digits works only for its destination;
 4. sends the request with the key `woocommerce:{store}:order:{order}:{attempt}`.
 
 The answer never makes an NF-e authorized. The status comes from Stackin, after its notice or after 30 minutes, and each change adds a note to the order.

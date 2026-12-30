@@ -163,7 +163,7 @@ Source: [How Your Readme.txt Works](https://developer.wordpress.org/plugins/word
 | Short description of at most 150 characters, without markup | `readme.txt` |
 | 1 to 5 tags | 5 tags |
 | `Tested up to` is a released version of WordPress, numbers only | 7.2, the current one |
-| `Stable tag` is the version of the header, never `trunk` | 0.1.0 in both |
+| `Stable tag` is the version of the header, never `trunk` | 0.2.0 in both |
 | Contributors are wordpress.org user names | `stackinio`, the account of the company |
 | Every sentence is true for the version it ships with | `AGENTS.md` |
 

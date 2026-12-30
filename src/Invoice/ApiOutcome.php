@@ -19,12 +19,14 @@ defined( 'ABSPATH' ) || exit;
 final class ApiOutcome {
 
 	public const ITEM_REFUSED   = 'item_refused';
+	public const CFOP_REFUSED   = 'cfop_other_destination';
 	public const SEFAZ_REJECTED = 'sefaz_rejected';
 	public const KEY_REUSED     = 'key_reused';
 	public const REFUSED        = 'request_refused';
 	public const PLAN_LIMIT     = 'plan_limit';
 	public const NO_ANSWER      = 'no_answer';
 
+	private const CFOP_CODE  = 'CFOP_INCONSISTENT_WITH_DESTINATION';
 	private const KEY_TEXT   = 'already used for a different request body';
 	private const ITEM_CODES = array( 'ITEM_NOT_FOUND', 'ITEM_INACTIVE', 'ITEM_KIND_MISMATCH', 'ITEM_TAX_REQUIRED', 'ITEM_TAX_REGIME_MISMATCH' );
 
@@ -73,6 +75,10 @@ final class ApiOutcome {
 
 		if ( in_array( $error->errorCode, self::ITEM_CODES, true ) ) {
 			return new self( false, InvoiceState::PENDING_FISCAL_MAP, self::ITEM_REFUSED, $message );
+		}
+
+		if ( self::CFOP_CODE === $error->errorCode ) {
+			return new self( false, InvoiceState::PENDING_FISCAL_MAP, self::CFOP_REFUSED );
 		}
 
 		if ( array() !== $block ) {

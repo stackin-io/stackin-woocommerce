@@ -445,6 +445,18 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 		return array(
 			'inactive item' => array( 422, FakeStackin::fixture( 'item_inactive' )['body'], 'pending_fiscal_map', 'item_refused' ),
 			'item tax'      => array( 422, FakeStackin::fixture( 'item_tax_required' )['body'], 'pending_fiscal_map', 'item_refused' ),
+			'cfop'          => array(
+				422,
+				array(
+					'detail' => array(
+						'code'    => 'CFOP_INCONSISTENT_WITH_DESTINATION',
+						'field'   => 'items[0].cfop',
+						'message' => 'x',
+					),
+				),
+				'pending_fiscal_map',
+				'cfop_other_destination',
+			),
 			'reused key'    => array( 422, array( 'detail' => "Idempotency-Key 'x' was already used for a different request body." ), 'failed', 'key_reused' ),
 			'bad field'     => array(
 				422,
