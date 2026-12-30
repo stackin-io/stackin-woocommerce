@@ -37,6 +37,9 @@ final class Issuer {
 
 	private const SEND_TIMEOUT = 45;
 	private const DELAYS       = array( 15, 30, 60, 120, 240 );
+	private const OPEN         = array( InvoiceState::ISSUING, InvoiceState::NEEDS_SUPPORT );
+	private const LOOKS        = 8;
+	private const LOOK_DELAY   = 10;
 	private const FIRST_LOOK   = 30;
 	private const SOON         = 1;
 	private const ABSENT_AFTER = 15;
@@ -49,6 +52,13 @@ final class Issuer {
 	private const BLOCKED      = array( 'cancelled', 'failed', 'trash' );
 	private const MESSAGE      = 600;
 	private const TAX_IDS      = '/\d{3}\.\d{3}\.\d{3}-\d{2}|\w{2}\.\w{3}\.\w{3}\/\w{4}-\d{2}/';
+
+	/**
+	 * Whether Stackin asked for a pause in the last call.
+	 *
+	 * @var bool
+	 */
+	private bool $is_limited = false;
 
 	/**
 	 * Takes its collaborators.
@@ -73,29 +83,74 @@ final class Issuer {
 	 * @param WC_Order   $order      Order.
 	 * @param Connection $connection Connection in force.
 	 * @param bool       $is_manual  Whether the merchant asked for it.
+	 * @return bool Whether Stackin takes more requests now.
 	 */
-	public function issue( WC_Order $order, Connection $connection, bool $is_manual = false ): void {
+	public function issue( WC_Order $order, Connection $connection, bool $is_manual = false ): bool {
+		$this->is_limited = false;
+		$this->advance( $order, $connection, $is_manual );
+
+		return ! $this->is_limited;
+	}
+
+	/**
+	 * Whether the merchant can ask for the NF-e of an order.
+	 *
+	 * @param WC_Order   $order      Order.
+	 * @param Connection $connection Connection in force.
+	 */
+	public function accepts( WC_Order $order, Connection $connection ): bool {
+		$state = InvoiceState::of( $order );
+
+		if ( null !== $state && self::is_kept_elsewhere( $state, $connection ) ) {
+			return false;
+		}
+
+		$state = null !== $state && $state->belongs_to( $connection ) ? $state : $this->first_state( $order, $connection );
+
+		return in_array( $state->status, self::OPEN, true ) || $this->may_start( $order, $state, true );
+	}
+
+	/**
+	 * Takes the NF-e of an order one step further.
+	 *
+	 * @param WC_Order   $order      Order.
+	 * @param Connection $connection Connection in force.
+	 * @param bool       $is_manual  Whether the merchant asked for it.
+	 */
+	private function advance( WC_Order $order, Connection $connection, bool $is_manual ): void {
 		$state = InvoiceState::of( $order ) ?? $this->first_state( $order, $connection );
 
 		if ( ! $state->belongs_to( $connection ) ) {
-			if ( ! $is_manual ) {
+			if ( ! $is_manual || self::is_kept_elsewhere( $state, $connection ) ) {
 				return;
 			}
 
 			$state = new InvoiceState( $connection->company_id, $connection->environment, $state->reference, attempt: $state->attempt + 1 );
 		}
 
-		if ( InvoiceState::ISSUING === $state->status || InvoiceState::NEEDS_SUPPORT === $state->status ) {
+		$state = $is_manual ? $state->asked( $order ) : $state;
+
+		if ( in_array( $state->status, self::OPEN, true ) ) {
 			if ( $is_manual || $state->next_attempt_at <= time() ) {
 				$this->resume( $order, $state );
 			}
-
-			return;
+		} elseif ( $this->may_start( $order, $state, $is_manual ) ) {
+			$this->start( $order, $state, $connection );
+		} elseif ( $state->next_attempt_at > 0 ) {
+			$state->with( array( 'next_attempt_at' => 0 ) )->save( $order );
 		}
+	}
 
-		if ( $this->may_start( $order, $state, $is_manual ) ) {
-			$this->start( $order, $state, $connection, $is_manual );
-		}
+	/**
+	 * Whether the order has, or may have, an NF-e with fiscal value that this connection cannot see.
+	 *
+	 * @param InvoiceState $state      State of its NF-e.
+	 * @param Connection   $connection Connection in force.
+	 */
+	private static function is_kept_elsewhere( InvoiceState $state, Connection $connection ): bool {
+		return ! $state->belongs_to( $connection )
+			&& Connection::PRODUCTION === $state->environment
+			&& in_array( $state->status, array( InvoiceState::AUTHORIZED, ...self::OPEN ), true );
 	}
 
 	/**
@@ -132,7 +187,7 @@ final class Issuer {
 	}
 
 	/**
-	 * Whether a new request may leave. What was started by a click goes on in a store that does not issue by itself.
+	 * Whether a new request may leave. A click is good until the order is paid or refunded, also in a store that does not issue by itself.
 	 *
 	 * @param WC_Order     $order     Order.
 	 * @param InvoiceState $state     State of its NF-e.
@@ -143,9 +198,15 @@ final class Issuer {
 			return false;
 		}
 
-		$is_wanted = IssueSettings::is_automatic() || $state->tries > 0 || $state->attempt > 1;
+		if ( $is_manual ) {
+			return true;
+		}
 
-		return $is_manual || ( $is_wanted && $order->is_paid() && ! in_array( $state->status, array( InvoiceState::REJECTED, InvoiceState::FAILED ), true ) );
+		if ( in_array( $state->status, array( InvoiceState::REJECTED, InvoiceState::FAILED ), true ) && ! $state->waits_for_fix() ) {
+			return false;
+		}
+
+		return $state->is_asked( $order ) || ( IssueSettings::is_automatic() && $order->is_paid() );
 	}
 
 	/**
@@ -154,9 +215,8 @@ final class Issuer {
 	 * @param WC_Order     $order      Order.
 	 * @param InvoiceState $state      State of its NF-e.
 	 * @param Connection   $connection Connection in force.
-	 * @param bool         $is_manual  Whether the merchant asked for it.
 	 */
-	private function start( WC_Order $order, InvoiceState $state, Connection $connection, bool $is_manual ): void {
+	private function start( WC_Order $order, InvoiceState $state, Connection $connection ): void {
 		try {
 			if ( $this->look_up( $order, $state ) ) {
 				return;
@@ -168,7 +228,7 @@ final class Issuer {
 			$sale    = $this->reader->read( $order, $account );
 			$items   = $this->catalog->items( $sale->lines, $account, $connection );
 			$mapper  = new OrderMapper( IssueSettings::address_source(), IssueSettings::series() );
-			$body    = array( 'external_reference' => $state->reference ) + $mapper->body( $sale, $items, $is_manual );
+			$body    = array( 'external_reference' => $state->reference ) + $mapper->body( $sale, $items, $state->is_asked( $order ) );
 		} catch ( HeldOrder $held ) {
 			$parts = array(
 				'reason'  => $held->reason,
@@ -176,15 +236,15 @@ final class Issuer {
 				'fix_url' => $held->fix_url,
 				'tries'   => 0,
 			);
-			$this->move( $order, $state->to( $held->status, $parts ) );
+			$this->move( $order, self::look_later( $order, $state->to( $held->status, $parts ) ) );
 
 			return;
 		} catch ( ApiError $error ) {
-			$this->postpone( $order, $state, $is_manual, $error );
+			$this->postpone( $order, $state, $error );
 
 			return;
 		} catch ( ConnectionError | ConnectionFailedError | RuntimeException ) {
-			$this->postpone( $order, $state, $is_manual );
+			$this->postpone( $order, $state );
 
 			return;
 		}
@@ -229,7 +289,9 @@ final class Issuer {
 			return;
 		}
 
-		if ( '' !== $state->invoice_id || '' === $state->body || $order->has_status( array( ...self::BLOCKED, 'refunded' ) ) ) {
+		$is_closed = $order->has_status( self::BLOCKED ) || ( $order->has_status( 'refunded' ) && ! $state->is_asked( $order ) );
+
+		if ( '' !== $state->invoice_id || '' === $state->body || $is_closed ) {
 			$this->wait( $order, $state->with( array( 'tries' => $state->tries + 1 ) ) );
 
 			return;
@@ -266,7 +328,8 @@ final class Issuer {
 		try {
 			$answer = $this->api->call( InvoiceClient::class, static fn ( InvoiceClient $client ): array => $client->issue( $body, $key ), self::SEND_TIMEOUT );
 		} catch ( ApiError $error ) {
-			$this->read_refusal( $order, $state, ApiOutcome::of( $error ), $body );
+			$this->is_limited = 429 === $error->statusCode;
+			$this->read_refusal( $order, $state, ApiOutcome::of( $error ) );
 
 			return;
 		} catch ( ConnectionError | ConnectionFailedError | RuntimeException ) {
@@ -295,12 +358,11 @@ final class Issuer {
 	/**
 	 * Records what a refused request means.
 	 *
-	 * @param WC_Order             $order   Order.
-	 * @param InvoiceState         $state   State of its NF-e.
-	 * @param ApiOutcome           $outcome Meaning of the answer.
-	 * @param array<string, mixed> $body    Request that was refused.
+	 * @param WC_Order     $order   Order.
+	 * @param InvoiceState $state   State of its NF-e.
+	 * @param ApiOutcome   $outcome Meaning of the answer.
 	 */
-	private function read_refusal( WC_Order $order, InvoiceState $state, ApiOutcome $outcome, array $body ): void {
+	private function read_refusal( WC_Order $order, InvoiceState $state, ApiOutcome $outcome ): void {
 		$found = array_filter(
 			array(
 				'invoice_id'  => $outcome->invoice_id,
@@ -309,7 +371,7 @@ final class Issuer {
 		);
 		$parts = $found + array(
 			'reason'  => $outcome->reason,
-			'message' => self::without_buyer( $outcome->message, $body ),
+			'message' => $this->without_buyer( $outcome->message, $order ),
 		);
 
 		if ( $outcome->is_unknown ) {
@@ -318,7 +380,64 @@ final class Issuer {
 			return;
 		}
 
-		$this->move( $order, $state->to( $outcome->status, $parts + array( 'body' => '' ) ) );
+		if ( InvoiceState::REJECTED === $outcome->status && '' !== $outcome->invoice_id ) {
+			$explained        = $this->explain( $outcome->invoice_id, $order );
+			$parts['message'] = '' === $explained ? $parts['message'] : $explained;
+		}
+
+		$this->move( $order, self::look_later( $order, $state->to( $outcome->status, $parts + array( 'body' => '' ) ) ) );
+	}
+
+	/**
+	 * Why the SEFAZ rejected an NF-e and what to do, or empty when Stackin does not say. An explanation about another NF-e names its buyer, and is left out.
+	 *
+	 * @param string   $invoice_id Id of the invoice.
+	 * @param WC_Order $order      Order.
+	 */
+	private function explain( string $invoice_id, WC_Order $order ): string {
+		try {
+			$found = $this->api->call( Invoice::class, static fn ( Invoice $client ): array => $client->rejection( $invoice_id ) );
+		} catch ( ApiError | ConnectionError | ConnectionFailedError | RuntimeException ) {
+			return '';
+		}
+
+		$text  = static fn ( string $key ): string => is_string( $found[ $key ] ?? null ) ? trim( $found[ $key ] ) : '';
+		$steps = is_array( $found['steps'] ?? null ) ? array_filter( $found['steps'], 'is_string' ) : array();
+		$about = isset( $found['related'] ) ? '' : $text( 'explanation' );
+		$parts = array_filter( array( trim( "{$text( 'code' )} {$text( 'message' )}" ), $about, ...array_values( $steps ) ) );
+
+		return $this->without_buyer( implode( ' ', $parts ), $order );
+	}
+
+	/**
+	 * Whether an order issues only when the merchant asks.
+	 *
+	 * @param WC_Order $order Order.
+	 */
+	private static function needs_click( WC_Order $order ): bool {
+		return ! $order->is_paid() || $order->get_total_refunded() > 0;
+	}
+
+	/**
+	 * The state with the time of the next look at what the merchant has to correct, each one after twice the wait of the last.
+	 * An order that issues only by a click gets no look.
+	 *
+	 * @param WC_Order     $order Order.
+	 * @param InvoiceState $state New state.
+	 */
+	private static function look_later( WC_Order $order, InvoiceState $state ): InvoiceState {
+		if ( ! $state->waits_for_fix() ) {
+			return $state->with( array( 'looks' => 0 ) );
+		}
+
+		$is_last = $state->looks >= self::LOOKS || self::needs_click( $order );
+
+		return $state->with(
+			array(
+				'looks'           => $is_last ? $state->looks : $state->looks + 1,
+				'next_attempt_at' => $is_last ? 0 : time() + self::LOOK_DELAY * 2 ** $state->looks * MINUTE_IN_SECONDS,
+			)
+		);
 	}
 
 	/**
@@ -406,18 +525,22 @@ final class Issuer {
 			$reason = self::DENIED === ( $row['status'] ?? null ) ? self::DENIED : ApiOutcome::SEFAZ_REJECTED;
 		}
 
+		$invoice_id = $text( 'id', $state->invoice_id );
+
 		$this->move(
 			$order,
 			$state->to(
 				$status,
 				array(
 					'is_sent'     => true,
-					'invoice_id'  => $text( 'id', $state->invoice_id ),
+					'invoice_id'  => $invoice_id,
 					'access_key'  => $text( 'access_key', $state->access_key ),
 					'document_id' => '',
 					'body'        => '',
 					'tries'       => 0,
 					'reason'      => $reason,
+					'message'     => ApiOutcome::SEFAZ_REJECTED === $reason && '' !== $invoice_id ? $this->explain( $invoice_id, $order ) : '',
+					'looks'       => 0,
 				)
 			)
 		);
@@ -447,14 +570,14 @@ final class Issuer {
 
 	/**
 	 * Tries again later an order that was not sent, or gives up when Stackin refuses or stays silent.
-	 * What issues only by a click gives up at once, because the next try would not be a click.
 	 *
 	 * @param WC_Order      $order     Order.
 	 * @param InvoiceState  $state     State of its NF-e.
-	 * @param bool          $is_manual Whether the merchant asked for it.
 	 * @param ApiError|null $error     Answer of Stackin, null without one.
 	 */
-	private function postpone( WC_Order $order, InvoiceState $state, bool $is_manual, ?ApiError $error = null ): void {
+	private function postpone( WC_Order $order, InvoiceState $state, ?ApiError $error = null ): void {
+		$this->is_limited = 429 === $error?->statusCode;
+
 		$is_brief = null === $error || $error->statusCode >= 500 || in_array( $error->statusCode, array( 402, 408, 409, 429 ), true );
 
 		if ( ! $is_brief ) {
@@ -468,9 +591,14 @@ final class Issuer {
 			return;
 		}
 
-		$needs_click = $is_manual && ( ! $order->is_paid() || $order->get_total_refunded() > 0 );
-		$delay       = $needs_click ? null : ( self::DELAYS[ $state->tries ] ?? null );
-		$parts       = array( 'reason' => self::UNREACHABLE );
+		if ( $state->waits_for_fix() && $state->looks > 0 ) {
+			$this->move( $order, self::look_later( $order, $state ) );
+
+			return;
+		}
+
+		$delay = self::DELAYS[ $state->tries ] ?? null;
+		$parts = array( 'reason' => self::UNREACHABLE );
 
 		if ( null === $delay ) {
 			$this->move( $order, $state->to( InvoiceState::FAILED, $parts + array( 'tries' => 0 ) ) );
@@ -528,7 +656,9 @@ final class Issuer {
 		$last = InvoiceState::of( $order );
 		$state->save( $order );
 
-		if ( null === $last || $last->status !== $state->status || $last->reason !== $state->reason || $last->attempt !== $state->attempt ) {
+		$has_stopped = $state->waits_for_fix() && 0 === $state->next_attempt_at && 0 !== $last?->next_attempt_at;
+
+		if ( null === $last || $has_stopped || $last->status !== $state->status || $last->reason !== $state->reason || $last->attempt !== $state->attempt ) {
 			$note = ReasonText::note( $state );
 
 			if ( '' !== $note ) {
@@ -536,7 +666,11 @@ final class Issuer {
 			}
 		}
 
-		InvoiceJob::schedule( $order->get_id(), $state->next_attempt_at );
+		InvoiceJob::schedule( $order->get_id(), $state->waits_for_fix() ? 0 : $state->next_attempt_at );
+
+		if ( $state->waits_for_fix() && $state->next_attempt_at > 0 ) {
+			SecondLook::schedule( $state->next_attempt_at );
+		}
 	}
 
 	/**
@@ -554,20 +688,20 @@ final class Issuer {
 	}
 
 	/**
-	 * Text of Stackin without what the request said about the buyer.
+	 * Text of Stackin without the data of the buyer.
 	 *
-	 * @param string               $message Text of Stackin.
-	 * @param array<string, mixed> $body    Request.
+	 * @param string   $message Text of Stackin.
+	 * @param WC_Order $order   Order.
 	 */
-	private static function without_buyer( string $message, array $body ): string {
-		$address = is_array( $body['recipient_address'] ?? null ) ? $body['recipient_address'] : array();
-		$values  = array( $body['client_name'] ?? '', $body['tax_id'] ?? '', $body['client_email'] ?? '', $body['client_phone'] ?? '' );
+	private function without_buyer( string $message, WC_Order $order ): string {
+		$sale   = $this->reader->read( $order, '' );
+		$values = array( $sale->email, $sale->phone, $sale->buyer->tax_id, $sale->buyer->state_registration );
 
-		foreach ( array( 'street', 'neighborhood', 'complement', 'zip_code', 'state_registration' ) as $field ) {
-			$values[] = $address[ $field ] ?? '';
+		foreach ( array( $sale->billing, $sale->shipping ) as $party ) {
+			array_push( $values, $party->full_name(), $party->first_name, $party->last_name, $party->company, $party->street, $party->complement, $party->neighborhood, $party->zip_code );
 		}
 
-		$private = array_filter( $values, static fn ( mixed $value ): bool => is_string( $value ) && mb_strlen( $value ) > 3 );
+		$private = array_filter( $values, static fn ( string $value ): bool => mb_strlen( $value ) > 3 );
 		$text    = (string) preg_replace( self::TAX_IDS, '***', str_ireplace( $private, '***', $message ) );
 
 		return Text::line( $text, self::MESSAGE );

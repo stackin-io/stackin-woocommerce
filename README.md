@@ -75,7 +75,7 @@ The fields appear in the classic and in the block checkout once the store is con
 
 ## Issuing
 
-An order that becomes paid (processing, completed, or a paid status of another plugin) queues one job of Action Scheduler. An order on hold does not. **Issue the NF-e** in the settings tab turns it off.
+An order that becomes paid (processing, completed, or a paid status of another plugin) queues one job of Action Scheduler. An order on hold does not. With **Issue the NF-e** set to the manual option in the settings tab, no order issues by itself.
 
 The job, one process at a time for each order:
 
@@ -88,7 +88,9 @@ The answer never makes an NF-e authorized. The status comes from Stackin, after 
 
 **When the outcome is not known** (no answer, 402, 408, 409, 425, 429 or 5xx) the same request goes again with the same key after 15, 30, 60, 120 and 240 minutes. It stays encrypted in the order until then. When Stackin names a document that may exist, the plugin asks the SEFAZ about it and never sends the request again while it may be there; only when the SEFAZ does not have it does another attempt start. After six tries the plugin stops and asks the merchant to write to the support.
 
-**An order waits** when something is missing: the document or the address of the buyer, or the fiscal codes of a product. It is also held when the plugin cannot write it as an NF-e: fees, taxes added by the store, another currency, a buyer abroad, a refund, a deleted product, or a total that does not add up.
+**An order waits** when something is missing: the document or the address of the buyer, the fiscal codes of a product, or what the company needs to issue. The plugin looks at it again by itself after 10, 20, 40, 80, 160, 320, 640 and 1280 minutes, at most ten orders in each run, and then only when the merchant asks. It is also held, without another look, when the plugin cannot write it as an NF-e: fees, taxes added by the store, another currency, a buyer abroad, a refund, a deleted product, or a total that does not add up.
+
+**Issue NF-e now** and **Try the NF-e again** are in the actions of the order, and the first one also in the bulk actions of the list of orders. They work for an unpaid or a refunded order too, which never issue by themselves, and not for a cancelled one. After a rejection the note says what Stackin explains about it; trying again uses a new key only after Stackin confirms that the order has no valid NF-e.
 
 A store with few visits needs a real cron, because WordPress runs its jobs only during a visit: `define( 'DISABLE_WP_CRON', true );` in `wp-config.php`, and `wp-cron.php` called every minute by the server.
 
@@ -99,7 +101,7 @@ When an order is created or its status changes, a background job of Action Sched
 | Order in WooCommerce | Status in the panel |
 |---|---|
 | Pending payment, on hold, failed | Awaiting payment |
-| Processing, completed | The status of the NF-e: received, issuing, authorized, rejected, failed, or what it waits for. With the issuing turned off, awaiting the merchant |
+| Processing, completed | The status of the NF-e: received, issuing, authorized, rejected, failed, or what it waits for. In a store that issues manually, awaiting the merchant |
 | Cancelled, refunded, in the trash | Cancelled, or authorized while its NF-e is still valid |
 | A status added by another plugin | Received when the order is paid, awaiting payment otherwise |
 
@@ -142,7 +144,7 @@ composer test
 
 ## Roadmap
 
-Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: issuing and trying again from the order screen ([#13](https://github.com/stackin-io/stackin-woocommerce/issues/13)), the DANFE in the order screen, cancellation and the wordpress.org submission.
+Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: the DANFE in the order screen, cancellation and the wordpress.org submission.
 
 The tests use a fake Stackin and signed webhook deliveries, and never reach the network.
 

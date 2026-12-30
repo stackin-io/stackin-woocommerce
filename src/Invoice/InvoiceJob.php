@@ -100,9 +100,64 @@ final class InvoiceJob {
 	 * @param bool $is_manual Whether the merchant asked for it.
 	 */
 	public function run( int $order_id, bool $is_manual = false ): void {
-		$arguments = $is_manual ? array( $order_id, true ) : array( $order_id );
+		$this->work( $order_id, $is_manual );
+	}
 
-		$this->work_on( $order_id, self::HOOK, $arguments, fn ( WC_Order $order, Connection $connection ) => $this->issuer->issue( $order, $connection, $is_manual ) );
+	/**
+	 * Does the work of an order now.
+	 *
+	 * @param int  $order_id  Id of the order.
+	 * @param bool $is_manual Whether the merchant asked for it.
+	 * @return bool Whether Stackin takes more requests now.
+	 */
+	public function work( int $order_id, bool $is_manual = false ): bool {
+		$arguments = $is_manual ? array( $order_id, true ) : array( $order_id );
+		$is_open   = true;
+
+		$this->work_on(
+			$order_id,
+			self::HOOK,
+			$arguments,
+			function ( WC_Order $order, Connection $connection ) use ( $is_manual, &$is_open ): void {
+				$is_open = $this->issuer->issue( $order, $connection, $is_manual );
+			}
+		);
+
+		return $is_open;
+	}
+
+	/**
+	 * Queues the NF-e that the merchant asked for.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return bool Whether it is queued.
+	 */
+	public function ask( WC_Order $order ): bool {
+		$arguments = array( $order->get_id(), true );
+
+		if ( ! $this->accepts( $order ) ) {
+			return false;
+		}
+
+		return self::is_waiting( self::HOOK, $arguments ) || self::add( time(), self::HOOK, $arguments );
+	}
+
+	/**
+	 * Whether the merchant can ask for the NF-e of an order.
+	 *
+	 * @param WC_Order $order Order.
+	 */
+	public function accepts( WC_Order $order ): bool {
+		$connection = $this->store->get();
+
+		return null !== $connection && $this->issuer->accepts( $order, $connection );
+	}
+
+	/**
+	 * Whether the store is connected.
+	 */
+	public function is_connected(): bool {
+		return null !== $this->store->get();
 	}
 
 	/**
@@ -246,8 +301,8 @@ final class InvoiceJob {
 	/**
 	 * Whether a job waits.
 	 *
-	 * @param string    $hook      Hook of the job.
-	 * @param list<int> $arguments Arguments of the job.
+	 * @param string         $hook      Hook of the job.
+	 * @param list<int|bool> $arguments Arguments of the job.
 	 */
 	private static function is_waiting( string $hook, array $arguments ): bool {
 		$waiting = as_get_scheduled_actions(
@@ -270,8 +325,9 @@ final class InvoiceJob {
 	 * @param int            $time      When it runs.
 	 * @param string         $hook      Hook of the job.
 	 * @param list<int|bool> $arguments Arguments of the job.
+	 * @return bool Whether it is stored.
 	 */
-	private static function add( int $time, string $hook, array $arguments ): void {
+	private static function add( int $time, string $hook, array $arguments ): bool {
 		try {
 			$job = as_schedule_single_action( $time, $hook, $arguments, KeepAlive::GROUP );
 		} catch ( RuntimeException ) {
@@ -281,5 +337,7 @@ final class InvoiceJob {
 		if ( 0 === $job ) {
 			wc_get_logger()->warning( "The NF-e of order {$arguments[0]} was not queued.", array( 'source' => 'stackin' ) );
 		}
+
+		return 0 !== $job;
 	}
 }

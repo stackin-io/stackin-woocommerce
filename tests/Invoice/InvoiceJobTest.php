@@ -20,6 +20,7 @@ use Stackin\WooCommerce\Invoice\HeldOrder;
 use Stackin\WooCommerce\Invoice\InvoiceJob;
 use Stackin\WooCommerce\Invoice\InvoiceState;
 use Stackin\WooCommerce\Invoice\IssueSettings;
+use Stackin\WooCommerce\Invoice\SecondLook;
 use Stackin\WooCommerce\Order\OrderState;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
 use Stackin\WooCommerce\Tests\Support\FakeStackin;
@@ -356,7 +357,7 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 					'invoice_id' => self::INVOICE,
 				),
 			)
-		);
+		)->will_answer( 409, array( 'detail' => 'x' ) );
 		$this->kit->invoices->run( $order->get_id() );
 
 		$state = $this->state( $order );
@@ -372,6 +373,32 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 
 		$this->assertSame( $this->reference( $order ) . ':2', $this->keys()[1] );
 		$this->assertSame( array( self::INVOICE ), $this->state( $order )->past_ids );
+	}
+
+	/**
+	 * The reason of a rejection is what Stackin explains about it.
+	 */
+	public function test_explains_a_rejection(): void {
+		$order = $this->issued();
+		$this->kit->stackin->will_answer( 200, $this->rows( $order, 'rejected' ) )->will_answer(
+			200,
+			array(
+				'id'          => self::INVOICE,
+				'status'      => 'known',
+				'code'        => '539',
+				'message'     => 'Duplicidade de NF-e.',
+				'explanation' => 'O destinatário Maria Teste já tem a nota.',
+				'steps'       => array( 'Confira o número.', 'Emita de novo.' ),
+			)
+		);
+
+		$this->kit->invoices->check( $order->get_id() );
+
+		$this->assertStringContainsString( '/invoices/' . self::INVOICE . '/rejection', $this->kit->stackin->requests()[5]->getUri()->getPath() );
+		$this->assertSame( '539 Duplicidade de NF-e. O destinatário *** já tem a nota. Confira o número. Emita de novo.', $this->state( $order )->message );
+		$report = $this->report( $order );
+		$this->assertSame( array( 'rejected', 'sefaz_rejected' ), array( $report['status'], $report['reason_code'] ) );
+		$this->assertStringContainsString( 'Emita de novo. To try again', $report['reason_message'] );
 	}
 
 	/**
@@ -406,6 +433,7 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 		$state = $this->state( $order );
 		$this->assertSame( array( $expected, $reason ), array( $state->status, $state->reason ) );
 		$this->assertSame( array(), $this->waiting() );
+		$this->assertSame( 'pending_fiscal_map' === $expected, as_has_scheduled_action( SecondLook::HOOK ) );
 	}
 
 	/**
@@ -615,6 +643,121 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 		$this->kit->invoices->run( $order->get_id() );
 
 		$this->assertSame( array(), $this->kit->stackin->requests() );
+	}
+
+	/**
+	 * A click in a store that changed of company does not issue again what has, or may have, an NF-e with fiscal value.
+	 *
+	 * @dataProvider kept
+	 *
+	 * @param string $environment Environment of the NF-e.
+	 * @param string $status      Status of the NF-e.
+	 * @param bool   $expected    Whether the merchant can ask for another one.
+	 */
+	public function test_respects_an_invoice_of_another_company( string $environment, string $status, bool $expected ): void {
+		$order = $this->paid();
+		$order->read_meta_data( true );
+		( new InvoiceState( 'outra-empresa', $environment, $this->reference( $order ), $status ) )->save( $order );
+
+		$this->assertSame( $expected, $this->kit->invoices->accepts( $order ) );
+
+		if ( ! $expected ) {
+			$this->kit->invoices->run( $order->get_id(), true );
+			$this->assertSame( array(), $this->kit->stackin->requests() );
+			$this->assertSame( $status, $this->state( $order )->status );
+		}
+	}
+
+	/**
+	 * NF-e of another company.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: bool}>
+	 */
+	public static function kept(): array {
+		return array(
+			'authorized' => array( Connection::PRODUCTION, InvoiceState::AUTHORIZED, false ),
+			'issuing'    => array( Connection::PRODUCTION, InvoiceState::ISSUING, false ),
+			'rejected'   => array( Connection::PRODUCTION, InvoiceState::REJECTED, true ),
+			'a test'     => array( Connection::HOMOLOGATION, InvoiceState::AUTHORIZED, true ),
+		);
+	}
+
+	/**
+	 * A click on an unpaid order lasts until its NF-e is known, and ends when the order changes.
+	 */
+	public function test_goes_on_with_what_was_asked_for(): void {
+		$order = $this->order();
+		$this->kit->stackin->will_not_answer();
+		$this->kit->invoices->run( $order->get_id(), true );
+		$this->assertSame( InvoiceState::RECEIVED, $this->state( $order )->status );
+		$this->assertCount( 1, $this->waiting() );
+
+		$this->prepare()->stackin->will_answer( 429, array( 'detail' => 'x' ) );
+		$this->kit->invoices->run( $order->get_id() );
+		$this->assertCount( 1, $this->sent() );
+
+		$this->due( $order );
+		$this->kit->stackin->will_answer( 200, array( 'data' => array() ) )->will_answer_with( 'invoice_issued' );
+		$this->kit->invoices->run( $order->get_id() );
+		$this->assertCount( 2, $this->sent() );
+	}
+
+	/**
+	 * A refund after the click takes the click back.
+	 */
+	public function test_forgets_a_click_after_a_refund(): void {
+		$order = $this->paid();
+		update_option( IssueSettings::TRIGGER_OPTION, IssueSettings::MANUAL );
+		$this->kit->stackin->will_not_answer();
+		$this->kit->invoices->run( $order->get_id(), true );
+		wc_create_refund(
+			array(
+				'order_id' => $order->get_id(),
+				'amount'   => '10',
+			)
+		);
+
+		$this->kit->invoices->run( $order->get_id() );
+
+		$this->assertCount( 1, $this->kit->stackin->requests() );
+		$this->assertSame( array(), $this->sent() );
+	}
+
+	/**
+	 * A refunded order that the merchant asked for repeats an unanswered request.
+	 */
+	public function test_repeats_a_refunded_order_that_was_asked_for(): void {
+		$order = $this->paid();
+		( new WC_Order( $order->get_id() ) )->update_status( 'refunded' );
+		$this->prepare()->stackin->will_answer( 503, array() );
+		$this->kit->invoices->run( $order->get_id(), true );
+		$this->due( $order );
+		$this->kit->stackin->will_answer( 200, array( 'data' => array() ) )->will_answer_with( 'invoice_issued' );
+
+		$this->kit->invoices->run( $order->get_id() );
+
+		$this->assertCount( 2, $this->sent() );
+	}
+
+	/**
+	 * An explanation about another NF-e, which names its buyer, stays out.
+	 */
+	public function test_leaves_out_the_explanation_of_another_invoice(): void {
+		$order = $this->issued();
+		$this->kit->stackin->will_answer( 200, $this->rows( $order, 'rejected' ) )->will_answer(
+			200,
+			array(
+				'code'        => '539',
+				'message'     => 'Duplicidade.',
+				'explanation' => 'A nota é de João Outro.',
+				'steps'       => array( 'Avance o número.' ),
+				'related'     => array( 'client_name' => 'João Outro' ),
+			)
+		);
+
+		$this->kit->invoices->check( $order->get_id() );
+
+		$this->assertSame( '539 Duplicidade. Avance o número.', $this->state( $order )->message );
 	}
 
 	/**

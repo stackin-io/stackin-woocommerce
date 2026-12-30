@@ -171,7 +171,8 @@ final class OrderReportTest extends WP_UnitTestCase {
 
 		$this->report->run( $order->get_id() );
 
-		$this->assertSame( 'awaiting_manual', $this->bodies()[0]['status'] );
+		$this->assertSame( array( 'awaiting_manual', 'waits_for_click' ), array( $this->bodies()[0]['status'], $this->bodies()[0]['reason_code'] ) );
+		$this->assertSame( $order->get_edit_order_url(), $this->bodies()[0]['fix_url'] );
 	}
 
 	/**

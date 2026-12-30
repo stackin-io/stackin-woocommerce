@@ -44,7 +44,7 @@ To connect with an API key instead of the button, define STACKIN_API_KEY in wp-c
 
 = Does it issue the NF-e of my orders? =
 
-Yes, when the order is paid: its status becomes processing or completed. An order on hold waits. Each NF-e counts in your Stackin plan. To stop it, choose Never in the settings tab.
+Yes, when the order is paid: its status becomes processing or completed. An order on hold waits. Each NF-e counts in your Stackin plan. To issue only by hand, choose it in the settings tab and use Issue NF-e now in the actions of the order or of the list of orders.
 
 = Can it issue the same order twice? =
 
@@ -52,7 +52,7 @@ Each attempt has a key that Stackin keeps for 24 hours, so a repeated request do
 
 = An order was not issued. Why? =
 
-The note of the order and the Stackin panel say what is missing, such as the CPF, part of the address or the fiscal codes of a product. Orders with fees, with taxes added by the store, in another currency or for a buyer abroad are never issued by the plugin.
+The note of the order and the Stackin panel say what is missing, such as the CPF, part of the address or the fiscal codes of a product. After you correct it, the plugin tries again by itself for about two days. To try at once, or later, use Issue NF-e now or Try the NF-e again in the actions of the order. Orders with fees, with taxes added by the store, in another currency or for a buyer abroad are never issued by the plugin.
 
 = The NF-e takes long to be issued. =
 
@@ -86,13 +86,13 @@ This plugin connects to Stackin (api.stackin.io and sdk.stackin.io; its panel is
 * Once the store is connected, it sends the title of the site, a random id of the store and the address that receives the notices of Stackin, so that the store appears in the Stackin panel. It sends them again once a day.
 * When the title of the site changes, it sends the new one.
 * When an order is created or its status changes in a connected store, it sends the id, the number and the status of the order, with the reason when the payment failed or the order was refunded or moved to the trash, so that the order appears in the Stackin panel.
-* When an order is paid, unless you turned it off, it sends what the NF-e needs: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, weight, freight, discount and payment method of the order. It then reads the result, and repeats an unanswered request for a few hours.
+* When an order is paid, or when you choose Issue NF-e now, it sends what the NF-e needs: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, weight, freight, discount and payment method of the order. It then reads the result, and repeats an unanswered request for a few hours.
 * The first time a product is sold, it sends its name, SKU and price to the catalog of the company at Stackin.
 * It asks Stackin to remove the store when you disconnect, deactivate or delete the plugin.
 * When you click Open in the Stackin panel, it asks for a code that works once and sends your browser with it to app.stackin.io.
 * When you open the settings tab, it reads the company name, CNPJ and environment, and whether the company can issue.
 
-It sends nothing before you click Connect. Data of your customers goes only in the request that issues an NF-e, for the paid orders.
+It sends nothing before you click Connect. Data of your customers goes only in the request that issues an NF-e.
 
 Stackin sets the limits of its service: the production environment, for example, can depend on the plan of the company at Stackin. The plugin locks nothing by itself. Its settings tab shows what Stackin answers.
 
