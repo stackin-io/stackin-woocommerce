@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce\Webhook;
 
+use ActionScheduler;
+use ActionScheduler_AsyncRequest_QueueRunner;
 use Closure;
 use RuntimeException;
 use Stackin\WooCommerce\Connection\Connection;
@@ -18,6 +20,7 @@ use Stackin\WooCommerce\Invoice\InvoiceJob;
 use Stackin\WooCommerce\Invoice\OrderReader;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
+use WC_Order;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -102,30 +105,37 @@ final class WebhookRoute {
 		}
 
 		try {
-			$is_new = $this->lock->hold( static fn (): bool => self::enqueue_once( $signature, $job ) );
+			$is_new = $this->lock->hold( static fn (): bool => self::enqueue_once( $signature, $delivery_id, $job ) );
 		} catch ( RuntimeException ) {
 			return new WP_Error( 'stackin_not_queued', __( 'The delivery was not queued. Send it again.', 'stackin-nfe-for-woocommerce' ), array( 'status' => 503 ) );
+		}
+
+		if ( $is_new ) {
+			self::start_queue();
 		}
 
 		return new WP_REST_Response( array( 'status' => $is_new ? 'queued' : 'repeated' ) );
 	}
 
 	/**
-	 * Queues a delivery whose signature was not used yet. The id of a delivery is not signed, so it does not tell a replay by itself.
+	 * Queues a delivery whose signature and id were not used yet. The id is not signed, so it does not tell a replay by itself, and Stackin signs again each time it repeats a delivery.
 	 *
-	 * @param string          $signature Value of the Stackin-Signature header, already checked.
-	 * @param Closure(): bool $job       Queues the work and says whether it is new.
+	 * @param string          $signature   Value of the Stackin-Signature header, already checked.
+	 * @param string          $delivery_id Id of the delivery.
+	 * @param Closure(): bool $job         Queues the work and says whether it is new.
 	 * @return bool Whether the delivery is new.
 	 */
-	private static function enqueue_once( string $signature, Closure $job ): bool {
+	private static function enqueue_once( string $signature, string $delivery_id, Closure $job ): bool {
 		$used = self::USED . hash( 'sha256', $signature );
+		$seen = self::USED . hash( 'sha256', "id:{$delivery_id}" );
 
-		if ( false !== get_transient( $used ) ) {
+		if ( false !== get_transient( $used ) || false !== get_transient( $seen ) ) {
 			return false;
 		}
 
 		$is_new = $job();
 		set_transient( $used, '1', 2 * Signature::TOLERANCE );
+		set_transient( $seen, '1', DAY_IN_SECONDS );
 
 		return $is_new;
 	}
@@ -142,10 +152,12 @@ final class WebhookRoute {
 	private function job( string $event, array $data, string $delivery_id, Connection $connection ): ?Closure {
 		$account = $this->accounts->get()['id'];
 
-		if ( Panel::DISCONNECT === $event ) {
-			$is_this_store = self::PROVIDER === ( $data['provider'] ?? null ) && ( $data['external_account_id'] ?? null ) === $account;
+		if ( ! in_array( $event, Panel::INVOICES, true ) ) {
+			if ( self::PROVIDER !== ( $data['provider'] ?? null ) || ( $data['external_account_id'] ?? null ) !== $account ) {
+				return null;
+			}
 
-			return $is_this_store ? static fn (): bool => WebhookJob::enqueue( $event, $delivery_id, $connection->id ) : null;
+			return Panel::DISCONNECT === $event ? static fn (): bool => WebhookJob::enqueue( $event, $delivery_id, $connection->id ) : self::order_job( $data );
 		}
 
 		$reference = is_string( $data['external_reference'] ?? null ) ? $data['external_reference'] : '';
@@ -156,6 +168,32 @@ final class WebhookRoute {
 		}
 
 		return static fn (): bool => InvoiceJob::enqueue_check( $order_id );
+	}
+
+	/**
+	 * Work of an order the merchant asked for in the panel, or null when the store does not have it.
+	 *
+	 * @param array<array-key, mixed> $data Data of the event.
+	 * @return (Closure(): bool)|null
+	 */
+	private static function order_job( array $data ): ?Closure {
+		$value    = $data['external_order_id'] ?? null;
+		$order_id = is_string( $value ) && ctype_digit( $value ) ? (int) $value : 0;
+
+		if ( 0 === $order_id || ! wc_get_order( $order_id ) instanceof WC_Order ) {
+			wc_get_logger()->warning( 'The Stackin panel asked for the NF-e of an order that this store does not have.', array( 'source' => 'stackin' ) );
+
+			return null;
+		}
+
+		return static fn (): bool => InvoiceJob::enqueue_ask( $order_id );
+	}
+
+	/**
+	 * Starts the queue in another request, as Action Scheduler does in the admin. Without it a store with no visits keeps the delivery waiting.
+	 */
+	private static function start_queue(): void {
+		( new ActionScheduler_AsyncRequest_QueueRunner( ActionScheduler::store() ) )->maybe_dispatch();
 	}
 
 	/**

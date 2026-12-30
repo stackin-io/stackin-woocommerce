@@ -221,15 +221,18 @@ final class InvoiceJob {
 	 * @throws RuntimeException When Action Scheduler does not store the job.
 	 */
 	public static function enqueue_check( int $order_id ): bool {
-		if ( self::is_waiting( self::CHECK, array( $order_id ) ) ) {
-			return false;
-		}
+		return self::enqueue( self::CHECK, array( $order_id ) );
+	}
 
-		if ( 0 === as_enqueue_async_action( self::CHECK, array( $order_id ), KeepAlive::GROUP ) ) {
-			throw new RuntimeException( 'The reading of the NF-e was not queued.' );
-		}
-
-		return true;
+	/**
+	 * Queues the NF-e that the merchant asked for in the panel. The job reports the order also when it changes nothing, which ends the wait in the panel.
+	 *
+	 * @param int $order_id Id of the order.
+	 * @return bool Whether it was not queued yet.
+	 * @throws RuntimeException When Action Scheduler does not store the job.
+	 */
+	public static function enqueue_ask( int $order_id ): bool {
+		return self::enqueue( self::HOOK, array( $order_id, true ) );
 	}
 
 	/**
@@ -296,6 +299,26 @@ final class InvoiceJob {
 		}
 
 		$this->report->enqueue( $order_id );
+	}
+
+	/**
+	 * Queues a job to run at once, unless it waits.
+	 *
+	 * @param string         $hook      Hook of the job.
+	 * @param list<int|bool> $arguments Arguments of the job.
+	 * @return bool Whether it was not queued yet.
+	 * @throws RuntimeException When Action Scheduler does not store the job.
+	 */
+	private static function enqueue( string $hook, array $arguments ): bool {
+		if ( self::is_waiting( $hook, $arguments ) ) {
+			return false;
+		}
+
+		if ( 0 === as_enqueue_async_action( $hook, $arguments, KeepAlive::GROUP ) ) {
+			throw new RuntimeException( 'The work on the NF-e was not queued.' );
+		}
+
+		return true;
 	}
 
 	/**

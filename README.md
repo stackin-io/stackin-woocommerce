@@ -55,7 +55,7 @@ The merchant approves the connection on a Stackin page (OAuth2 with PKCE) and pi
   ```
 
 - Connecting lists the store in the Stackin panel and registers its webhook address, `/wp-json/stackin/v1/webhook`, with a random secret. A public HTTPS site is needed for the webhook; without it the settings tab says so. A daily job repairs both.
-- The route accepts only a delivery signed by Stackin in the last five minutes, ignores a repeated one and what is about another store, and handles the rest in the background. It handles the disconnection asked for in the Stackin panel, and the notices that an NF-e was authorized, rejected or cancelled. A notice only makes the plugin read the invoice at Stackin.
+- The route accepts only a delivery signed by Stackin in the last five minutes, ignores a repeated one and what is about another store, and handles the rest in the background. It handles the disconnection asked for in the Stackin panel, the buttons that issue an order or try it again there, and the notices that an NF-e was authorized, rejected or cancelled. A notice only makes the plugin read the invoice at Stackin.
 - Deactivating the plugin takes the store out of the panel and removes the webhook address. The connection stays, and activating the plugin again restores both.
 - Disconnecting, or deleting the plugin, revokes the connection at Stackin.
 - The connection belongs to the address of the site. On a copy with another address the plugin sends nothing, and disconnecting it does not touch the original store.

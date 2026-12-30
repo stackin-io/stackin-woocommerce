@@ -32,8 +32,9 @@ final class Panel {
 	public const ROUTE_PATH      = '/webhook';
 
 	public const DISCONNECT = 'integration.disconnect';
+	public const ORDERS     = array( 'integration.order_retry', 'integration.order_issue' );
 	public const INVOICES   = array( 'invoice.authorized', 'invoice.rejected', 'invoice.cancelled' );
-	public const EVENTS     = array( self::DISCONNECT, ...self::INVOICES );
+	public const EVENTS     = array( self::DISCONNECT, ...self::ORDERS, ...self::INVOICES );
 
 	public const OWNED_ELSEWHERE = 'owned_elsewhere';
 	public const ANOTHER_APP     = 'another_app';
@@ -70,6 +71,22 @@ final class Panel {
 		}
 
 		return $this->exclusively( fn (): array => $this->join(), 0 );
+	}
+
+	/**
+	 * Whether the endpoint was registered for other events than those the plugin handles now, as after an update. It says so once.
+	 */
+	public function claim_new_events(): bool {
+		$account = $this->accounts->get();
+		$events  = implode( ',', self::EVENTS );
+
+		if ( '' === $account['webhook_id'] || $events === $account['webhook_events'] ) {
+			return false;
+		}
+
+		$this->accounts->update( array( 'webhook_events' => $events ) );
+
+		return true;
 	}
 
 	/**
@@ -264,6 +281,7 @@ final class Panel {
 			$secret = bin2hex( random_bytes( 32 ) );
 			$id     = $this->api->call( PanelClient::class, static fn ( PanelClient $client ): string => $client->create_webhook( $url, $secret, self::EVENTS ) );
 			$this->accounts->keep_webhook( $id, $secret );
+			$this->accounts->update( array( 'webhook_events' => implode( ',', self::EVENTS ) ) );
 
 			return;
 		}

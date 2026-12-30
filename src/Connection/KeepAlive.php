@@ -42,7 +42,7 @@ final class KeepAlive {
 	}
 
 	/**
-	 * Schedules the daily run while the store is connected, starting now.
+	 * Schedules the daily run while the store is connected, starting now, and syncs soon after an update that handles other events.
 	 */
 	public function schedule(): void {
 		$scheduled = as_has_scheduled_action( self::HOOK, array(), self::GROUP );
@@ -57,6 +57,10 @@ final class KeepAlive {
 
 		if ( ! $scheduled ) {
 			as_schedule_recurring_action( time(), DAY_IN_SECONDS, self::HOOK, array(), self::GROUP );
+		}
+
+		if ( $this->panel->claim_new_events() ) {
+			as_enqueue_async_action( self::HOOK, array(), self::GROUP );
 		}
 	}
 
