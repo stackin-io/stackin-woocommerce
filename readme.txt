@@ -4,7 +4,7 @@ Tags: nfe, nota fiscal, invoice, brazil, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.3
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -109,6 +109,9 @@ The source code and the build tools are public: [stackin-io/stackin-woocommerce]
 The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and the libraries it needs, all under the MIT license, copied by [Strauss](https://github.com/BrianHenryIE/strauss) into the namespace of the plugin.
 
 == Upgrade Notice ==
+
+= 0.3.1 =
+The order screen now shows the number, the series and the access key of an authorized NF-e, and downloads its DANFE in PDF.
 
 = 0.2.3 =
 The Stackin panel now lists the products that an order waits for, and opens only those to be corrected.
