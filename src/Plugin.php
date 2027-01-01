@@ -11,6 +11,7 @@ namespace Stackin\WooCommerce;
 
 use Automattic\WooCommerce\Utilities\FeaturesUtil;
 use Stackin\WooCommerce\Admin\OrderActions;
+use Stackin\WooCommerce\Admin\OrderInvoice;
 use Stackin\WooCommerce\Admin\SettingsTab;
 use Stackin\WooCommerce\Buyer\BrazilianMarket;
 use Stackin\WooCommerce\Buyer\OwnFields;
@@ -168,6 +169,7 @@ final class Plugin {
 		$invoices->register();
 		( new SecondLook( $store, $invoices ) )->register();
 		( new OrderActions( $invoices ) )->register();
+		( new OrderInvoice( $store, $api ) )->register();
 		( new BlockCheckout( new FieldRules( $store ) ) )->register();
 		( new ClassicCheckout( new FieldRules( $store ) ) )->register();
 	}

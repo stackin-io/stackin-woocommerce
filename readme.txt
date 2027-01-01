@@ -22,6 +22,8 @@ Once the store is connected, the checkout asks a buyer in Brazil for the CPF or 
 
 The first time a product is sold, the plugin adds it to the catalog of your company at Stackin, without any fiscal code. You fill in the NCM and the CFOP there; a CFOP with only its last three digits, such as 102, works for buyers in any state. Until then its orders wait: the plugin never guesses a fiscal code.
 
+Once the NF-e of an order is authorized, the order screen shows its number, its series and its access key, and a button that downloads the DANFE in PDF.
+
 The orders created or changed while the store is connected appear in the Stackin panel with their number, their status and what is missing.
 
 = What you need =
@@ -92,6 +94,7 @@ This plugin connects to Stackin (api.stackin.io and sdk.stackin.io; its panel is
 * When an order is created or its status changes in a connected store, it sends the id, the number and the status of the order, with the reason when the payment failed or the order was refunded or moved to the trash, so that the order appears in the Stackin panel.
 * When an order waits for the NCM or the CFOP of its products, it sends the name and the SKU of those products and the codes that are missing, so that the Stackin panel shows them.
 * When an order is paid, or when you choose Issue NF-e now, it sends what the NF-e needs: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, weight, freight, discount and payment method of the order. It then reads the result, and repeats an unanswered request for a few hours.
+* When you click Download DANFE (PDF) in an order, it sends the access key of its NF-e and asks for the PDF, which goes to your browser and is not kept.
 * The first time a product is sold, it sends its name, SKU and price to the catalog of the company at Stackin.
 * It asks Stackin to remove the store when you disconnect, deactivate or delete the plugin.
 * When you click Open in the Stackin panel, it asks for a code that works once and sends your browser with it to app.stackin.io.

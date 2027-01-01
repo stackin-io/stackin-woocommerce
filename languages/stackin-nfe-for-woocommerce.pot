@@ -808,3 +808,35 @@ msgstr ""
 msgid "NF-e access key"
 msgstr ""
 
+
+#: src/Admin/OrderInvoice.php
+msgid "Number:"
+msgstr ""
+
+#: src/Admin/OrderInvoice.php
+msgid "Series:"
+msgstr ""
+
+#: src/Admin/OrderInvoice.php
+msgid "Access key"
+msgstr ""
+
+#: src/Admin/OrderInvoice.php
+msgid "Copy the access key"
+msgstr ""
+
+#: src/Admin/OrderInvoice.php
+msgid "Download DANFE (PDF)"
+msgstr ""
+
+#: src/Admin/OrderInvoice.php
+msgid "You are not allowed to download this DANFE."
+msgstr ""
+
+#: src/Admin/OrderInvoice.php
+msgid "This order has no authorized NF-e to download."
+msgstr ""
+
+#: src/Admin/OrderInvoice.php
+msgid "Stackin could not deliver the DANFE now. Try again in a moment."
+msgstr ""

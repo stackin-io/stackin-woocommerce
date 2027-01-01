@@ -812,3 +812,35 @@ msgstr "Status da NF-e"
 msgid "NF-e access key"
 msgstr "Chave de acesso da NF-e"
 
+
+#: src/Admin/OrderInvoice.php
+msgid "Number:"
+msgstr "Número:"
+
+#: src/Admin/OrderInvoice.php
+msgid "Series:"
+msgstr "Série:"
+
+#: src/Admin/OrderInvoice.php
+msgid "Access key"
+msgstr "Chave de acesso"
+
+#: src/Admin/OrderInvoice.php
+msgid "Copy the access key"
+msgstr "Copiar a chave de acesso"
+
+#: src/Admin/OrderInvoice.php
+msgid "Download DANFE (PDF)"
+msgstr "Baixar o DANFE (PDF)"
+
+#: src/Admin/OrderInvoice.php
+msgid "You are not allowed to download this DANFE."
+msgstr "Você não tem permissão para baixar este DANFE."
+
+#: src/Admin/OrderInvoice.php
+msgid "This order has no authorized NF-e to download."
+msgstr "Este pedido não tem NF-e autorizada para baixar."
+
+#: src/Admin/OrderInvoice.php
+msgid "Stackin could not deliver the DANFE now. Try again in a moment."
+msgstr "A Stackin não conseguiu entregar o DANFE agora. Tente de novo em instantes."

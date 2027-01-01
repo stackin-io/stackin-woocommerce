@@ -702,8 +702,9 @@ final class Issuer {
 			array_push( $values, $party->full_name(), $party->first_name, $party->last_name, $party->company, $party->street, $party->complement, $party->neighborhood, $party->zip_code );
 		}
 
-		$private = array_filter( $values, static fn ( string $value ): bool => mb_strlen( $value ) > 3 );
-		$text    = (string) preg_replace( self::TAX_IDS, '***', str_ireplace( $private, '***', $message ) );
+		$private  = array_filter( $values, static fn ( string $value ): bool => mb_strlen( $value ) > 3 );
+		$patterns = array_map( static fn ( string $value ): string => '/' . preg_quote( $value, '/' ) . '/iu', $private );
+		$text     = (string) preg_replace( array( ...array_values( $patterns ), self::TAX_IDS ), '***', $message );
 
 		return Text::line( $text, self::MESSAGE );
 	}
