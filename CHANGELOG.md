@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.1 — 2027-01-01
+
+### Bug Fixes
+- **release:** set the plugin version to 0.3.1 (#94)
+
 ## v0.3.0 — 2027-01-01
 
 ### Features
