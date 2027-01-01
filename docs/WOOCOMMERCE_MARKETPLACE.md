@@ -14,7 +14,7 @@ The [Marketplace of WooCommerce.com](https://developer.woocommerce.com/docs/woo-
 | Accessibility | See [Accessibility](#accessibility) |
 | Quality Insights Toolkit: activation, security, PHP compatibility, malware, validation, API and end-to-end tests | Open. It runs with the vendor account |
 | No affiliate or upsell link | Met |
-| Solves a real problem of the merchant | This version issues no invoice. Submit after [#12](https://github.com/stackin-io/stackin-woocommerce/issues/12) |
+| Solves a real problem of the merchant | Met. Since 0.2.0 it issues the NF-e of paid orders |
 
 ## Steps
 
