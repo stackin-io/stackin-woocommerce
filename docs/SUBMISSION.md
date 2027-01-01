@@ -6,7 +6,7 @@ How the plugin goes from this repository to [wordpress.org/plugins](https://word
 
 | Check | How |
 |---|---|
-| The plugin does what its page says, and is complete | Guideline 16. This version connects the store, asks for the fiscal data and lists the orders in the Stackin panel; it issues no invoice, and every text says so. Issuing is [#12](https://github.com/stackin-io/stackin-woocommerce/issues/12) |
+| The plugin does what its page says, and is complete | Guideline 16. Since 0.2.0 the plugin issues the NF-e of paid orders, retries held orders and issues by hand from the order; it does not cancel an NF-e or issue an NFS-e, and every text says so |
 | No error and no warning | `composer plugin-check` |
 | `readme.txt` is valid | the same command, and the [readme validator](https://wordpress.org/plugins/developers/readme-validator/) |
 | The tests pass on the supported versions | the checks of `master` on GitHub Actions |
