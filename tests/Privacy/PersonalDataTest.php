@@ -17,7 +17,6 @@ use Stackin\WooCommerce\Privacy\PersonalData;
 use Stackin\WooCommerce\Tests\Support\OrderFactory;
 use WC_Customer;
 use WC_Order;
-use WC_Privacy_Erasers;
 use WP_UnitTestCase;
 
 /**
@@ -196,11 +195,10 @@ final class PersonalDataTest extends WP_UnitTestCase {
 	 * The anonymization of an order by WooCommerce drops the same data.
 	 */
 	public function test_follows_the_anonymization_of_woocommerce(): void {
-		$this->privacy->register();
 		$order = $this->order( self::EMAIL );
 		$this->keep( $order );
 
-		WC_Privacy_Erasers::remove_order_personal_data( $order );
+		do_action( 'woocommerce_privacy_remove_order_personal_data', $order );
 
 		$fresh = $this->fresh( $order );
 		$state = InvoiceState::of( $fresh );
