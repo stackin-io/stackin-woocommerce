@@ -94,6 +94,12 @@ The answer never makes an NF-e authorized. The status comes from Stackin, after 
 
 A store with few visits needs a real cron, because WordPress runs its jobs only during a visit: `define( 'DISABLE_WP_CRON', true );` in `wp-config.php`, and `wp-cron.php` called every minute by the server.
 
+## The NF-e on the order screen
+
+When the NF-e of an order is authorized, the order screen of WooCommerce, with either order storage, has an NF-e box with the number, the series and the access key, and a button to copy the key. The number and the series are read from the access key.
+
+**Download DANFE (PDF)** goes through an address of the admin with a nonce and the capability `edit_shop_orders`. The plugin asks Stackin for the PDF with the credential of the store, checks that it is a PDF and sends it to the browser; nothing is kept and no address of the PDF is public. The button appears only when the connected store is the one that issued the NF-e. When Stackin does not deliver the PDF, the merchant gets an error page and nothing is downloaded.
+
 ## Orders in the Stackin panel
 
 When an order is created or its status changes, a background job of Action Scheduler sends its number, its status and, when it waits, the reason and the page that solves it. The report has no data of the buyer and no amount; a reason can name a product.
@@ -144,7 +150,7 @@ composer test
 
 ## Roadmap
 
-Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: the DANFE in the order screen, cancellation and the wordpress.org submission.
+Nothing below exists yet. The [open issues](https://github.com/stackin-io/stackin-woocommerce/issues) are the roadmap: cancellation and the wordpress.org submission.
 
 The tests use a fake Stackin and signed webhook deliveries, and never reach the network.
 
