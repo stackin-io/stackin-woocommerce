@@ -94,7 +94,8 @@ final class OrderInvoiceTest extends WP_UnitTestCase {
 
 		$html = get_echo( array( $this->screen, 'render' ), array( $order ) );
 
-		$this->assertStringContainsString( '123', $html );
+		$this->assertStringContainsString( 'Number:</strong> 123<br>', $html );
+		$this->assertStringContainsString( 'Series:</strong> 1</p>', $html );
 		$this->assertStringContainsString( 'value="' . self::KEY . '"', $html );
 		$this->assertStringContainsString( 'Copy the access key', $html );
 		$this->assertStringContainsString( 'Download DANFE (PDF)', $html );
@@ -113,6 +114,16 @@ final class OrderInvoiceTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( self::KEY, $html );
 		$this->assertStringNotContainsString( 'Download DANFE', $html );
+	}
+
+	/**
+	 * Other screens fire the same hook with other objects.
+	 */
+	public function test_ignores_the_objects_of_other_screens(): void {
+		$this->screen->add_box( 'comment', new \stdClass() );
+		$this->screen->add_box( 'link', null );
+
+		$this->assertArrayNotHasKey( wc_get_page_screen_id( 'shop-order' ), $GLOBALS['wp_meta_boxes'] ?? array() );
 	}
 
 	/**

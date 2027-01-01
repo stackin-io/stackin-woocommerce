@@ -60,10 +60,10 @@ final class OrderInvoice {
 	/**
 	 * Adds the box to the screen of an order with an authorized NF-e.
 	 *
-	 * @param string                $post_type Type of the screen.
-	 * @param WC_Order|WP_Post|null $subject   Order of the screen, or its post in the legacy storage.
+	 * @param string $post_type Type of the screen.
+	 * @param mixed  $subject   Order of the screen, its post in the legacy storage, or what another screen passes.
 	 */
-	public function add_box( string $post_type = '', WC_Order|WP_Post|null $subject = null ): void {
+	public function add_box( string $post_type = '', mixed $subject = null ): void {
 		$order = $subject instanceof WP_Post ? wc_get_order( $subject->ID ) : $subject;
 
 		if ( ! $order instanceof WC_Order || '' === self::authorized_key( $order ) ) {
@@ -241,6 +241,10 @@ final class OrderInvoice {
 			( $this->sender )( $pdf, $name );
 
 			return;
+		}
+
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
 		}
 
 		nocache_headers();
