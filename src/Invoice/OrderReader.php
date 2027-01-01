@@ -98,7 +98,7 @@ final class OrderReader {
 	 *
 	 * @param WC_Order $order Order.
 	 */
-	private function buyer( WC_Order $order ): BuyerData {
+	public function buyer( WC_Order $order ): BuyerData {
 		$found = array_values( array_filter( array_map( static fn ( BuyerFiscalData $source ): ?BuyerData => $source->read( $order ), $this->sources ) ) );
 
 		foreach ( $found as $buyer ) {

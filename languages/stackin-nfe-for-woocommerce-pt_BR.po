@@ -756,3 +756,59 @@ msgstr "A entrega não entrou na fila. Envie de novo."
 msgid "Stackin NF-e for WooCommerce needs PHP 8.1 or later."
 msgstr "O Stackin NF-e for WooCommerce precisa do PHP 8.1 ou mais recente."
 
+#: src/Privacy/PersonalData.php:69
+msgid "Stackin NF-e orders"
+msgstr "Pedidos com NF-e da Stackin"
+
+#: src/Privacy/PersonalData.php:107
+msgid "Stackin NF-e"
+msgstr "NF-e da Stackin"
+
+#: src/Privacy/PersonalData.php:108
+msgid "What the Stackin NF-e plugin keeps about the orders of this e-mail."
+msgstr "O que o plugin NF-e da Stackin guarda sobre os pedidos deste e-mail."
+
+#. translators: %s: order number.
+#: src/Privacy/PersonalData.php:145
+#, php-format
+msgid "The access key and the status of the NF-e of order %s were kept: they are a fiscal record that the merchant has to keep."
+msgstr "A chave de acesso e o status da NF-e do pedido %s foram mantidos: são um registro fiscal que o lojista precisa guardar."
+
+#. translators: 1: link to the privacy policy of Stackin, 2: link to its terms of use.
+#: src/Privacy/PersonalData.php:213
+#, php-format
+msgid "When an order is paid, or when the merchant asks for it, this store sends the data the NF-e needs to Stackin (https://stackin.io), the service that issues the invoice: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, freight, discount and payment method of the order. Stackin issues the NF-e with them and sends it to the tax authority. Read the %1$s and the %2$s of Stackin."
+msgstr "Quando um pedido é pago, ou quando o lojista pede, esta loja envia à Stackin (https://stackin.io), o serviço que emite a nota, os dados de que a NF-e precisa: nome, CPF ou CNPJ, inscrição estadual, endereço, e-mail e telefone do comprador, e os produtos, quantidades, preços, frete, desconto e forma de pagamento do pedido. A Stackin emite a NF-e com eles e a envia à autoridade fiscal. Leia a %1$s e os %2$s da Stackin."
+
+#: src/Privacy/PersonalData.php:214
+msgid "privacy policy"
+msgstr "política de privacidade"
+
+#: src/Privacy/PersonalData.php:215
+msgid "terms of use"
+msgstr "termos de uso"
+
+#: src/Privacy/PersonalData.php:218
+msgid "The store keeps, in the order and in the account of the buyer, the CPF or CNPJ, the state registration, and the number and the neighborhood of the address that the checkout asked for. It also keeps the access key and the status of the NF-e. The request sent to Stackin stays in the order, encrypted, only until the outcome is known. When a buyer asks for the erasure of personal data, the store removes these fields and the request, and keeps the access key and the status of the NF-e, because the merchant has to keep the fiscal record."
+msgstr "A loja guarda, no pedido e na conta do comprador, o CPF ou CNPJ, a inscrição estadual, e o número e o bairro do endereço que o checkout pediu. Guarda também a chave de acesso e o status da NF-e. A requisição enviada à Stackin fica no pedido, criptografada, só até o resultado ser conhecido. Quando um comprador pede a exclusão dos dados pessoais, a loja remove esses campos e a requisição, e mantém a chave de acesso e o status da NF-e, porque o lojista precisa guardar o registro fiscal."
+
+#: src/Privacy/PersonalData.php:223
+msgid "Stackin NF-e for WooCommerce sends order data to Stackin to issue invoices. Adjust this text to how the store uses the plugin."
+msgstr "O Stackin NF-e for WooCommerce envia dados dos pedidos à Stackin para emitir notas fiscais. Ajuste este texto ao uso que a loja faz do plugin."
+
+#: src/Privacy/PersonalData.php:224
+msgid "Suggested text:"
+msgstr "Texto sugerido:"
+
+#: src/Privacy/PersonalData.php:324
+msgid "Order number"
+msgstr "Número do pedido"
+
+#: src/Privacy/PersonalData.php:330
+msgid "NF-e status"
+msgstr "Status da NF-e"
+
+#: src/Privacy/PersonalData.php:331
+msgid "NF-e access key"
+msgstr "Chave de acesso da NF-e"
+

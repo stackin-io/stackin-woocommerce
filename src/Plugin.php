@@ -32,6 +32,7 @@ use Stackin\WooCommerce\Invoice\SecondLook;
 use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
+use Stackin\WooCommerce\Privacy\PersonalData;
 use Stackin\WooCommerce\Webhook\WebhookJob;
 use Stackin\WooCommerce\Webhook\WebhookRoute;
 use WP_Textdomain_Registry;
@@ -158,6 +159,7 @@ final class Plugin {
 		$issuer        = new Issuer( $api, $accounts, new Cipher(), new Catalog( $api ), $reader );
 		$invoices      = new InvoiceJob( $store, $issuer, $report );
 
+		( new PersonalData( $reader ) )->register();
 		( new SettingsTab( $store, $authorization, $api, $panel, $accounts ) )->register();
 		( new KeepAlive( $store, $panel ) )->register();
 		( new WebhookRoute( $store, $accounts, new DatabaseLock( 5, 'webhook' ) ) )->register();

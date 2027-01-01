@@ -752,3 +752,59 @@ msgstr ""
 msgid "Stackin NF-e for WooCommerce needs PHP 8.1 or later."
 msgstr ""
 
+#: src/Privacy/PersonalData.php:69
+msgid "Stackin NF-e orders"
+msgstr ""
+
+#: src/Privacy/PersonalData.php:107
+msgid "Stackin NF-e"
+msgstr ""
+
+#: src/Privacy/PersonalData.php:108
+msgid "What the Stackin NF-e plugin keeps about the orders of this e-mail."
+msgstr ""
+
+#. translators: %s: order number.
+#: src/Privacy/PersonalData.php:145
+#, php-format
+msgid "The access key and the status of the NF-e of order %s were kept: they are a fiscal record that the merchant has to keep."
+msgstr ""
+
+#. translators: 1: link to the privacy policy of Stackin, 2: link to its terms of use.
+#: src/Privacy/PersonalData.php:213
+#, php-format
+msgid "When an order is paid, or when the merchant asks for it, this store sends the data the NF-e needs to Stackin (https://stackin.io), the service that issues the invoice: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, freight, discount and payment method of the order. Stackin issues the NF-e with them and sends it to the tax authority. Read the %1$s and the %2$s of Stackin."
+msgstr ""
+
+#: src/Privacy/PersonalData.php:214
+msgid "privacy policy"
+msgstr ""
+
+#: src/Privacy/PersonalData.php:215
+msgid "terms of use"
+msgstr ""
+
+#: src/Privacy/PersonalData.php:218
+msgid "The store keeps, in the order and in the account of the buyer, the CPF or CNPJ, the state registration, and the number and the neighborhood of the address that the checkout asked for. It also keeps the access key and the status of the NF-e. The request sent to Stackin stays in the order, encrypted, only until the outcome is known. When a buyer asks for the erasure of personal data, the store removes these fields and the request, and keeps the access key and the status of the NF-e, because the merchant has to keep the fiscal record."
+msgstr ""
+
+#: src/Privacy/PersonalData.php:223
+msgid "Stackin NF-e for WooCommerce sends order data to Stackin to issue invoices. Adjust this text to how the store uses the plugin."
+msgstr ""
+
+#: src/Privacy/PersonalData.php:224
+msgid "Suggested text:"
+msgstr ""
+
+#: src/Privacy/PersonalData.php:324
+msgid "Order number"
+msgstr ""
+
+#: src/Privacy/PersonalData.php:330
+msgid "NF-e status"
+msgstr ""
+
+#: src/Privacy/PersonalData.php:331
+msgid "NF-e access key"
+msgstr ""
+
