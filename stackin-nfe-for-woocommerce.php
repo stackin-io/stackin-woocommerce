@@ -3,7 +3,7 @@
  * Plugin Name:          Stackin NF-e for WooCommerce
  * Plugin URI:           https://github.com/stackin-io/stackin-woocommerce
  * Description:          Issues the NF-e of paid WooCommerce orders through Stackin.
- * Version:              0.2.3
+ * Version:              0.3.1
  * Requires at least:    6.5
  * Requires PHP:         8.1
  * Requires Plugins:     woocommerce
