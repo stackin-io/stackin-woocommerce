@@ -198,7 +198,10 @@ final class PersonalDataTest extends WP_UnitTestCase {
 		$order = $this->order( self::EMAIL );
 		$this->keep( $order );
 
-		do_action( 'woocommerce_privacy_remove_order_personal_data', $order );
+		$this->privacy->register();
+
+		$this->assertNotFalse( has_action( 'woocommerce_privacy_remove_order_personal_data', array( $this->privacy, 'forget_order' ) ) );
+		$this->privacy->forget_order( $order );
 
 		$fresh = $this->fresh( $order );
 		$state = InvoiceState::of( $fresh );
