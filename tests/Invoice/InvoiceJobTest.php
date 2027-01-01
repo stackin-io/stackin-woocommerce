@@ -377,6 +377,35 @@ final class InvoiceJobTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A name with accents stays out of the reason and of the notes, whatever the letter case of the answer.
+	 */
+	public function test_masks_a_name_with_accents_in_another_case(): void {
+		$order = $this->order();
+		$order->set_billing_first_name( 'José' );
+		$order->set_billing_last_name( 'Conceição' );
+		$order->set_billing_address_1( 'Praça (Sé) 1/2' );
+		$order->payment_complete( 'test-transaction' );
+		$this->prepare()->stackin->will_answer(
+			422,
+			array(
+				'detail' => 'SEFAZ rejected',
+				'error'  => array(
+					'code'    => '539',
+					'message' => 'Rejeição: JOSÉ CONCEIÇÃO, PRAÇA (SÉ) 1/2, cadastro de CONCEIÇÃO inválido',
+				),
+			)
+		);
+
+		$this->kit->invoices->run( $order->get_id() );
+
+		$this->assertSame( 'Rejeição: ***, ***, cadastro de *** inválido', $this->state( $order )->message );
+
+		$notes = implode( ' ', array_column( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), 'content' ) );
+		$this->assertStringContainsString( 'cadastro de *** inválido', $notes );
+		$this->assertStringNotContainsString( 'CONCEIÇÃO', $notes );
+	}
+
+	/**
 	 * The reason of a rejection is what Stackin explains about it.
 	 */
 	public function test_explains_a_rejection(): void {

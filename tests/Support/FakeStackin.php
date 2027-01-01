@@ -97,6 +97,19 @@ final class FakeStackin {
 	}
 
 	/**
+	 * Queues an answer that is not JSON.
+	 *
+	 * @param int                   $status  HTTP status.
+	 * @param string                $body    Raw body.
+	 * @param array<string, string> $headers Response headers.
+	 */
+	public function will_answer_raw( int $status, string $body, array $headers = array() ): self {
+		$this->queue->append( new Response( $status, $headers, $body ) );
+
+		return $this;
+	}
+
+	/**
 	 * Queues a connection that fails.
 	 */
 	public function will_not_answer(): self {
