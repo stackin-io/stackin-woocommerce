@@ -74,6 +74,10 @@ In the database of your store, encrypted with a key that comes from the security
 
 Click Disconnect in the settings tab, or delete the plugin. Both end the access at Stackin. Deleting the plugin also removes its settings. The fiscal data of past orders stays in the orders.
 
+= Does it work with the export and the erasure of personal data of WordPress? =
+
+Yes. In Tools > Export Personal Data, the export of an e-mail lists, for each order, its number, the CPF or CNPJ of the buyer, and the status and the access key of the NF-e. In Tools > Erase Personal Data, the erasure removes the request kept for the NF-e and the fields that the checkout asked for, in the orders and in the account of the buyer. The access key and the status of the NF-e stay, because the merchant has to keep the fiscal record, and the erasure says so. The anonymization of orders of WooCommerce removes the same data. The plugin also suggests a text for the privacy policy of the site, in Settings > Privacy. The erasure does not reach the data that Stackin already holds.
+
 = Can several stores of one multisite network use it? =
 
 A network with several stores is not supported yet.
