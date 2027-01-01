@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.3.0 — 2027-01-01
+
+### Features
+- **admin:** show the authorized NF-e and download the DANFE on the order screen (#88)
+
+### Bug Fixes
+- **security:** mask a buyer name with accents in any letter case (#22) (#87)
+
+### Docs
+- **submission:** reflect that the plugin issues the NF-e of paid orders (#35) (#86)
+
 ## v0.2.3 — 2026-12-30
 
 ### Bug Fixes
