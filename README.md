@@ -118,7 +118,7 @@ When the NF-e of an order is authorized, the order screen of WooCommerce, with e
 - The product keeps which attachment is which image, and each image sent has the reference `{store}:{attachment}:{file}`. A repeated sync, or one whose answer was lost, adds nothing again. The same file on both sides is one image.
 - A product screen that was open before a sync saves the images it had: those that arrived meanwhile leave the product, as if they were removed by hand.
 - The plugin never deletes a file of the store, and at Stackin it removes only images with a reference of this store. An item that belongs to another product or store is not touched, also after the plugin was deleted and installed again.
-- An item takes 10 images, in JPEG, PNG or WebP. An image over the limits goes in the largest copy of WordPress that fits. The tab lists the products whose images were not synced, with the reason, up to 20 at a time.
+- An item takes 10 images, in JPEG, PNG or WebP. In a full item, a replaced image leaves before the new one is sent, and one that the plugin knows Stackin does not take removes nothing. An image over the limits goes in the largest copy of WordPress that fits. The tab lists the products whose images were not synced, with the reason, up to 20 at a time.
 - An image of Stackin is downloaded with `wp_safe_remote_get`, only over HTTPS from a host with public IPv4 addresses, without following a redirect, up to 5 MB, and is accepted only with the SHA-256 that the API gave and as a JPEG, PNG or WebP. Its address is signed and expires, and is never stored or logged.
 - When Stackin does not answer, the product is tried again up to four times, over about 75 minutes.
 

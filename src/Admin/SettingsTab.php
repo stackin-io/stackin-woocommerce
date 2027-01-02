@@ -278,7 +278,7 @@ final class SettingsTab {
 		$this->render_connection( $connection, $readiness, $failure );
 		woocommerce_admin_fields( self::issue_settings() );
 		woocommerce_admin_fields( self::image_settings() );
-		$this->render_images();
+		$this->render_images( $connection );
 
 		if ( FieldRules::has_a_checkout() ) {
 			woocommerce_admin_fields( self::checkout_settings() );
@@ -524,12 +524,18 @@ final class SettingsTab {
 
 	/**
 	 * Shows the button that syncs the images and the products whose images were not synced.
+	 *
+	 * @param Connection $connection Connection in force.
 	 */
-	private function render_images(): void {
+	private function render_images( Connection $connection ): void {
 		printf( '<p>%s</p>', esc_html__( 'Stackin does not tell the store when an image changes there. To bring it, use this button.', 'stackin-nfe-for-woocommerce' ) );
 		$this->render_button( self::SYNC_IMAGES, __( 'Sync the images now', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
 
-		$product_ids = ImageJob::products( ImageState::PROBLEMS_META, '', self::IMAGE_ROWS + 1 );
+		$product_ids = ImageJob::products( ImageState::PROBLEMS_META );
+
+		if ( array() !== $product_ids ) {
+			$product_ids = array_values( array_intersect( $product_ids, ImageJob::products( Catalog::META, Catalog::scope( $connection ) ) ) );
+		}
 
 		if ( array() === $product_ids ) {
 			return;

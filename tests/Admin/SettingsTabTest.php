@@ -124,6 +124,8 @@ final class SettingsTabTest extends WP_UnitTestCase {
 
 		$this->click_sync_images( $kit );
 		$this->assertFalse( as_has_scheduled_action( ImageJob::ALL ) );
+		$kit->stackin->will_answer( 200, ConnectionKit::readiness() );
+		$this->assertStringNotContainsString( 'Images that were not synced', get_echo( array( $this->tab( $kit ), 'render' ) ) );
 
 		$product->update_meta_data(
 			Catalog::META,

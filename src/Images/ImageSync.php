@@ -266,21 +266,20 @@ final class ImageSync {
 				return false;
 			}
 
-			if ( count( $images ) >= $limit ) {
-				$this->make_room( $state, $images, $account_id, $attachment );
-			}
-
-			if ( count( $images ) >= $limit && ! self::has_unknown( $state, $images, $account_id ) ) {
-				$state->refused[ $key ] = ImageError::LIMIT;
-
-				continue;
-			}
-
 			$this->attempt(
 				$state,
 				$key,
-				function () use ( $state, &$images, $account_id, $attachment ): void {
-					$url       = Media::address( $attachment );
+				function () use ( $state, &$images, $account_id, $attachment, $limit ): void {
+					$url = Media::address( $attachment );
+
+					if ( count( $images ) >= $limit ) {
+						$this->make_room( $state, $images, $account_id, $attachment );
+					}
+
+					if ( count( $images ) >= $limit && ! self::has_unknown( $state, $images, $account_id ) ) {
+						throw new ImageError( 'limit' );
+					}
+
 					$reference = self::reference( $account_id, $attachment );
 					$image     = $this->call( static fn ( ImageClient $client ): array => $client->add( $state->item_id, $url, $reference ) );
 					$image_id  = (string) ( $image['id'] ?? '' );
@@ -331,7 +330,7 @@ final class ImageSync {
 					Media::add( $product->get_id(), $attachment );
 					$state->pair( $attachment, $image_id );
 
-					if ( null === $state->primary ) {
+					if ( null === $state->primary || ! isset( $state->pairs[ $state->primary['attachment'] ] ) ) {
 						self::follow_main( $product->get_id(), $state, $attachment );
 					}
 				}

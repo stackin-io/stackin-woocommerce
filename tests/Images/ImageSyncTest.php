@@ -418,6 +418,54 @@ final class ImageSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * In a full item, a new file that cannot go does not take the old one away, and one that can takes its place.
+	 */
+	public function test_replaces_an_image_in_a_full_item(): void {
+		$attachments = array_map( array( $this, 'attachment' ), range( 1, 10 ) );
+		$product     = $this->product( $attachments[0], array_slice( $attachments, 1 ) );
+		$file        = (string) get_attached_file( $attachments[3] );
+		$this->sync( $product );
+
+		$data = (array) wp_get_attachment_metadata( $attachments[3] );
+		file_put_contents( $file, self::png( 30 ) );
+		wp_update_attachment_metadata(
+			$attachments[3],
+			array(
+				'width'  => 5000,
+				'height' => 5000,
+				'sizes'  => array(),
+			) + $data
+		);
+		$this->sync( $product );
+		$this->assertCount( 10, $this->gallery->images );
+		$this->assertSame( array( ImageError::TOO_LARGE ), $this->problems( $product ) );
+
+		file_put_contents( $file, self::png( 40 ) );
+		wp_update_attachment_metadata( $attachments[3], $data );
+		$this->sync( $product );
+		$this->assertCount( 10, $this->gallery->images );
+		$this->assertContains( hash( 'sha256', self::png( 40 ) ), array_column( $this->gallery->images, 'received' ) );
+		$this->assertSame( array(), $this->problems( $product ) );
+	}
+
+	/**
+	 * The choice made at Stackin stays when the old main image left the store in the meantime.
+	 */
+	public function test_follows_the_choice_of_stackin_after_the_main_image_left(): void {
+		$product = $this->product( $this->attachment( 1 ) );
+		$this->sync( $product );
+		$this->gallery->add( self::png( 2 ) );
+		$chosen = $this->gallery->add( self::png( 3 ) );
+		$this->gallery->choose( $chosen );
+		$this->change( $product, 0, array() );
+
+		$this->sync( $product );
+
+		$this->assertSame( $chosen, $this->gallery->primary() );
+		$this->assertSame( $chosen, Media::origin( (int) $this->fresh( $product )->get_image_id() ) );
+	}
+
+	/**
 	 * A refused image does not stop the next one, and its problem ends when it works.
 	 */
 	public function test_goes_on_after_a_refused_image(): void {
