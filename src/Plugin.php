@@ -38,6 +38,9 @@ use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 use Stackin\WooCommerce\Privacy\PersonalData;
+use Stackin\WooCommerce\Products\EditJob;
+use Stackin\WooCommerce\Products\NewProductJob;
+use Stackin\WooCommerce\Products\StatusJob;
 use Stackin\WooCommerce\Webhook\WebhookJob;
 use Stackin\WooCommerce\Webhook\WebhookRoute;
 use WP_Textdomain_Registry;
@@ -127,6 +130,9 @@ final class Plugin {
 		InvoiceJob::unschedule();
 		SecondLook::unschedule();
 		ImageJob::unschedule();
+		EditJob::unschedule();
+		NewProductJob::unschedule();
+		StatusJob::unschedule();
 
 		if ( array() === $this->requirements()->unmet() ) {
 			require_once $this->libraries();
@@ -162,7 +168,8 @@ final class Plugin {
 		$authorization = new Authorization( $store, new DatabaseLock(), new OAuthServer(), $api );
 		$report        = new OrderReport( $store, $api, $accounts );
 		$reader        = new OrderReader( array( new OwnFields(), new BrazilianMarket() ) );
-		$issuer        = new Issuer( $api, $accounts, new Cipher(), new Catalog( $api ), $reader );
+		$catalog       = new Catalog( $api );
+		$issuer        = new Issuer( $api, $accounts, new Cipher(), $catalog, $reader );
 		$invoices      = new InvoiceJob( $store, $issuer, $report );
 
 		( new PersonalData( $reader ) )->register();
@@ -174,6 +181,9 @@ final class Plugin {
 		$invoices->register();
 		( new SecondLook( $store, $invoices ) )->register();
 		( new ImageJob( $store, $accounts, new ImageSync( $api, new Media( new ImageDownload() ) ) ) )->register();
+		( new EditJob( $store, $api ) )->register();
+		( new NewProductJob( $store, $catalog, $accounts ) )->register();
+		( new StatusJob( $store, $api ) )->register();
 		( new OrderActions( $invoices ) )->register();
 		( new OrderInvoice( $store, $api ) )->register();
 		( new BlockCheckout( new FieldRules( $store ) ) )->register();

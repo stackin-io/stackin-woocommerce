@@ -29,7 +29,6 @@ final class ImageError extends RuntimeException {
 	public const NOT_SAVED      = 'not_saved';
 	public const REFUSED        = 'refused';
 	public const DENIED         = 'denied';
-	public const OTHER_ITEM     = 'other_item';
 	public const ITEM_GONE      = 'item_gone';
 	public const UNAVAILABLE    = 'unavailable';
 
@@ -75,7 +74,6 @@ final class ImageError extends RuntimeException {
 			self::NOT_REACHED    => __( 'Stackin did not receive an image from the address of this site. Check that the image opens without a password.', 'stackin-nfe-for-woocommerce' ),
 			self::NOT_DOWNLOADED => __( 'An image of Stackin could not be downloaded, or is not the one Stackin described.', 'stackin-nfe-for-woocommerce' ),
 			self::NOT_SAVED      => __( 'The media library of the store did not save an image of Stackin.', 'stackin-nfe-for-woocommerce' ),
-			self::OTHER_ITEM     => __( 'The item at Stackin belongs to another product or to another store, so its images were not touched.', 'stackin-nfe-for-woocommerce' ),
 			self::ITEM_GONE      => __( 'The item was deleted at Stackin. The product enters the catalog again when it is sold.', 'stackin-nfe-for-woocommerce' ),
 			self::DENIED         => __( 'Stackin refused the request about the images of this product.', 'stackin-nfe-for-woocommerce' ),
 			self::UNAVAILABLE    => __( 'Stackin is not taking images now. Try again later.', 'stackin-nfe-for-woocommerce' ),

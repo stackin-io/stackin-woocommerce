@@ -120,7 +120,7 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 | Rule | Source | Here |
 |---|---|---|
 | Deactivating stops temporary work and deletes no setting | [Activation / Deactivation Hooks](https://developer.wordpress.org/plugins/plugin-basics/activation-deactivation-hooks/) | `src/Plugin.php` unschedules the daily sync and the jobs of the orders and of the images, and asks Stackin to take the store out of its panel; the settings stay, and the next activation lists the store again |
-| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which takes the store out of the panel, revokes the connection and deletes the eight options and the state of the images of the products; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
+| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which takes the store out of the panel, revokes the connection and deletes the eleven options, the link of each product to its item, the mark of the products it took to draft and the state of the images of the products; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
 
 ## Privacy
 

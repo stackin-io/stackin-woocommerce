@@ -15,9 +15,12 @@ use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
 use Stackin\WooCommerce\Images\ImageJob;
 use Stackin\WooCommerce\Invoice\IssueSettings;
+use Stackin\WooCommerce\Invoice\ProductLink;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
+use Stackin\WooCommerce\Tests\Support\OrderFactory;
 use Stackin\WooCommerce\Uninstaller;
+use WC_Product_Simple;
 use WP_UnitTestCase;
 
 /**
@@ -41,8 +44,12 @@ final class UninstallerTest extends WP_UnitTestCase {
 		update_option( IssueSettings::SERIES_OPTION, '2' );
 		update_option( ImageJob::AUTOMATIC_OPTION, 'yes' );
 
+		$product = OrderFactory::product();
+		ProductLink::save( $product, 'company:homologation', 'item-1', array(), array() );
+
 		( new Uninstaller( new OAuthServer(), $kit->store, $kit->panel ) )->run();
 
+		$this->assertSame( array(), ProductLink::all( new WC_Product_Simple( $product->get_id() ) ) );
 		$this->assertSame( array( array( 'token' => 'refresh-1' ) ), $kit->oauth->sent( '/oauth/revoke' ) );
 		$this->assertFalse( get_option( ConnectionStore::OPTION ) );
 		$this->assertFalse( get_option( Authorization::CLIENT_OPTION ) );

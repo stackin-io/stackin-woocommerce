@@ -41,6 +41,7 @@ The link always serves the zip of the newest [release](https://github.com/stacki
 - When an order is paid, a background job issues its NF-e. See [Issuing](#issuing).
 - Each order created or changed while the store is connected appears in the integration of the store at app.stackin.io. See [Orders in the Stackin panel](#orders-in-the-stackin-panel).
 - The images of the products in the catalog sync with Stackin, both ways. See [Images of the products](#images-of-the-products).
+- The name, SKU and price of a product in the catalog can follow the store, when the merchant turns it on. See [Products](#products).
 - It carries the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and Guzzle under its own namespace, so another plugin can load a different Guzzle.
 
 ## Connection
@@ -117,10 +118,25 @@ When the NF-e of an order is authorized, the order screen of WooCommerce, with e
 
 - The product keeps which attachment is which image, and each image sent has the reference `{store}:{attachment}:{file}`. A repeated sync, or one whose answer was lost, adds nothing again. The same file on both sides is one image.
 - A product screen that was open before a sync saves the images it had: those that arrived meanwhile leave the product, as if they were removed by hand.
-- The plugin never deletes a file of the store, and at Stackin it removes only images with a reference of this store. An item that belongs to another product or store is not touched, also after the plugin was deleted and installed again.
+- The plugin never deletes a file of the store, and at Stackin it removes only images with a reference of this store. The link of the product to its item decides which item it syncs, whatever reference the item carries.
 - An item takes 10 images, in JPEG, PNG or WebP. In a full item, a replaced image leaves before the new one is sent, and one that the plugin knows Stackin does not take removes nothing. An image over the limits goes in the largest copy of WordPress that fits. The tab lists the products whose images were not synced, with the reason, up to 20 at a time.
 - An image of Stackin is downloaded with `wp_safe_remote_get`, only over HTTPS from a host with public IPv4 addresses, without following a redirect, up to 5 MB, and is accepted only with the SHA-256 that the API gave and as a JPEG, PNG or WebP. Its address is signed and expires, and is never stored or logged.
 - When Stackin does not answer, the product is tried again up to four times, over about 75 minutes.
+
+## Products
+
+The link of a product to its item is kept in the product, by company and environment, together with the name, SKU and price last seen on each side. A save compares the product with its own last values, so the save that follows a write finds nothing to send.
+
+**Changes in the store**, in the Products section of the settings tab, is off at first. Once it is on, a product in the catalog whose name, SKU or price changed queues a job that sends each changed field to the item, one request per field, and no other field. A save that changes only the stock sends nothing. Turning the option on records the current values and writes nothing.
+
+- The store wins: the field is sent whatever the item holds.
+- A price taken out of the product is not cleared at Stackin. A variable product has no price of its own, so its price is never sent.
+- Stackin refusing a field, as for a SKU another item already has, is logged and is not sent again until the value changes. When Stackin does not answer, the product is tried again up to four times, over about 75 minutes.
+- An item deleted at Stackin ends the link, and the product enters the catalog again when it is sold.
+
+**New products** is off at first. Once it is on, a product that is published and has no item gets one as soon as it is saved. **Send the products now** does the same for every published product without an item, in a background job, whatever the option says. The item is created with the name, SKU and price of the product and no fiscal code.
+
+**Inactive items** is off at first. With it on, **Update the products from Stackin** reads the item of each linked product in a background job and takes to draft the published product whose item is inactive. It publishes again only a product it took to draft itself, once the item is active again. A product in draft or in the trash is never published by the plugin, and never deactivates an item. Stackin does not tell the store when an item changes, so the button is the only way this happens.
 
 ## Orders in the Stackin panel
 
