@@ -197,11 +197,16 @@ final class StatusJob {
 			return;
 		}
 
-		if ( $item->is_active && 'draft' === $product->get_status() && 'yes' === $product->get_meta( self::META ) ) {
-			$product->set_status( 'publish' );
-			$product->delete_meta_data( self::META );
-			$product->save();
+		if ( ! $item->is_active || 'yes' !== $product->get_meta( self::META ) ) {
+			return;
 		}
+
+		if ( 'draft' === $product->get_status() ) {
+			$product->set_status( 'publish' );
+		}
+
+		$product->delete_meta_data( self::META );
+		$product->save();
 	}
 
 	/**

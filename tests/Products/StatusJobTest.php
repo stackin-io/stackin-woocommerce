@@ -69,6 +69,25 @@ final class StatusJobTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A product the merchant published again loses the mark, so a later draft of the merchant stays theirs.
+	 */
+	public function test_forgets_the_mark_of_a_product_published_by_hand(): void {
+		$product = OrderFactory::product();
+		StatusJob::apply( $product, new CatalogItem( 'item-1', 'product', is_active: false ) );
+		$drafted = $this->fresh( $product );
+		$drafted->set_status( 'publish' );
+		$drafted->save();
+
+		StatusJob::apply( $this->fresh( $product ), new CatalogItem( 'item-1', 'product' ) );
+		$again = $this->fresh( $product );
+		$again->set_status( 'draft' );
+		$again->save();
+		StatusJob::apply( $this->fresh( $product ), new CatalogItem( 'item-1', 'product' ) );
+
+		$this->assertSame( 'draft', $this->fresh( $product )->get_status() );
+	}
+
+	/**
 	 * A product already in draft is not marked, so it stays the merchant's.
 	 */
 	public function test_does_not_mark_a_draft(): void {
