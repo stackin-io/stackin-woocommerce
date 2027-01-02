@@ -4,7 +4,7 @@ Tags: nfe, nota fiscal, invoice, brazil, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.4.0
+Stable tag: 0.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -136,6 +136,9 @@ The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stacki
 
 == Upgrade Notice ==
 
+= 0.5.1 =
+A product in the catalog can send its name, SKU and price to its item, a new product of the store can enter the catalog, and the product of an inactive item can go to draft. All three are off at first, in the Products section of the settings tab.
+
 = 0.4.0 =
 The images of the products sync with the catalog of Stackin, both ways, with a button in the settings tab or automatically if you choose it.
 
@@ -158,6 +161,12 @@ It now issues the NF-e of each order when it is paid. To issue only by hand, cho
 First version. It connects the store and does not issue invoices.
 
 == Changelog ==
+
+= 0.5.1 =
+* Changes in the store, a setting that is off at first, sends the name, the SKU or the price of a product in the catalog to its item when it changes, and only the field that changed.
+* New products, a setting that is off at first, and Send the products now give an item to the published products that have none.
+* Inactive items, a setting that is off at first, and Update the products from Stackin take to draft the products whose item is inactive.
+* A product is linked to one item for each company and environment.
 
 = 0.4.0 =
 * Sync the images now, in the settings tab: the main image and the gallery of the products in the catalog go to Stackin, and the images added there come to the store.
