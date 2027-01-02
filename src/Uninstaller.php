@@ -21,6 +21,7 @@ use Stackin\WooCommerce\Invoice\ProductLink;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 use Stackin\WooCommerce\Products\Options;
+use Stackin\WooCommerce\Products\StatusJob;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -66,6 +67,7 @@ final class Uninstaller {
 		}
 
 		delete_post_meta_by_key( ProductLink::META );
+		delete_post_meta_by_key( StatusJob::META );
 		delete_post_meta_by_key( ImageState::META );
 		delete_post_meta_by_key( ImageState::PROBLEMS_META );
 		delete_post_meta_by_key( Media::ORIGIN_META );

@@ -134,6 +134,10 @@ The link of a product to its item is kept in the product, by company and environ
 - Stackin refusing a field, as for a SKU another item already has, is logged and is not sent again until the value changes. When Stackin does not answer, the product is tried again up to four times, over about 75 minutes.
 - An item deleted at Stackin ends the link, and the product enters the catalog again when it is sold.
 
+**New products** is off at first. Once it is on, a product that is published and has no item gets one as soon as it is saved. **Send the products now** does the same for every published product without an item, in a background job, whatever the option says. The item is created with the name, SKU and price of the product and no fiscal code.
+
+**Inactive items** is off at first. With it on, **Update the products from Stackin** reads the item of each linked product in a background job and takes to draft the published product whose item is inactive. It publishes again only a product it took to draft itself, once the item is active again. A product in draft or in the trash is never published by the plugin, and never deactivates an item. Stackin does not tell the store when an item changes, so the button is the only way this happens.
+
 ## Orders in the Stackin panel
 
 When an order is created or its status changes, a background job of Action Scheduler sends its number, its status and, when it waits, the reason and the page that solves it. The report has no data of the buyer and no amount; a reason can name a product.

@@ -66,7 +66,7 @@ final class Catalog {
 	 * @param string     $account_id Id of the store at Stackin.
 	 * @param Connection $connection Connection in force.
 	 */
-	private function item( WC_Product $product, string $account_id, Connection $connection ): CatalogItem {
+	public function item( WC_Product $product, string $account_id, Connection $connection ): CatalogItem {
 		$known = $this->get( self::known_id( $product, $connection ) );
 
 		if ( null !== $known ) {

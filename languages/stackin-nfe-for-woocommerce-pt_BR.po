@@ -954,3 +954,55 @@ msgstr "Mudanças na loja"
 #: src/Admin/SettingsTab.php:429
 msgid "Send the name, SKU or price of a product to its item when it changes in the store. Only the field that changed is sent. Turning this on sends nothing by itself."
 msgstr "Enviar o nome, o SKU ou o preço de um produto ao item dele quando mudar na loja. Só o campo que mudou é enviado. Ligar esta opção não envia nada por si."
+
+#: src/Admin/SettingsTab.php:483
+msgid "New products"
+msgstr "Novos produtos"
+
+#: src/Admin/SettingsTab.php:484
+msgid "Give an item in the catalog to a product as soon as it is published in the store, instead of when it is first sold. The item has no fiscal codes: you classify it at Stackin."
+msgstr "Dar um item do catálogo a um produto assim que ele for publicado na loja, em vez de quando for vendido pela primeira vez. O item não tem códigos fiscais: você o classifica na Stackin."
+
+#: src/Admin/SettingsTab.php:490
+msgid "Inactive items"
+msgstr "Itens inativos"
+
+#: src/Admin/SettingsTab.php:491
+msgid "Take a product to draft when its item is inactive at Stackin, and publish it again when the item is active, if this plugin took it to draft. It happens when you click Update the products from Stackin. Stackin does not tell the store when an item changes."
+msgstr "Levar um produto a rascunho quando o item dele está inativo na Stackin, e publicá-lo de novo quando o item voltar a ficar ativo, se este plugin o levou a rascunho. Acontece quando você clica em Atualizar os produtos a partir da Stackin. A Stackin não avisa a loja quando um item muda."
+
+#: src/Admin/SettingsTab.php:621
+msgid "A product that is already published enters the catalog with this button, whatever the option above says."
+msgstr "Um produto já publicado entra no catálogo com este botão, qualquer que seja a opção acima."
+
+#: src/Admin/SettingsTab.php:622
+msgid "Send the products now"
+msgstr "Enviar os produtos agora"
+
+#: src/Admin/SettingsTab.php:623
+msgid "With Inactive items ticked, this button reads the items and takes to draft the products whose item is inactive."
+msgstr "Com Itens inativos marcado, este botão lê os itens e leva a rascunho os produtos cujo item está inativo."
+
+#: src/Admin/SettingsTab.php:491
+msgid "Update the products from Stackin"
+msgstr "Atualizar os produtos a partir da Stackin"
+
+#: src/Admin/SettingsTab.php:852
+msgid "The products without an item are being sent to the catalog in the background."
+msgstr "Os produtos sem item estão sendo enviados ao catálogo em segundo plano."
+
+#: src/Admin/SettingsTab.php:853
+msgid "The products are already waiting to be sent."
+msgstr "Os produtos já estão na fila para envio."
+
+#: src/Admin/SettingsTab.php:854
+msgid "The products are being updated from their items in the background."
+msgstr "Os produtos estão sendo atualizados a partir dos itens em segundo plano."
+
+#: src/Admin/SettingsTab.php:855
+msgid "The products are already waiting to be updated."
+msgstr "Os produtos já estão na fila para atualização."
+
+#: src/Admin/SettingsTab.php:856
+msgid "Tick Inactive items and save before updating the products."
+msgstr "Marque Itens inativos e salve antes de atualizar os produtos."

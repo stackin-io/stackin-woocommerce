@@ -78,6 +78,14 @@ Use Sync the images now in the settings tab, or tick Sync automatically there: a
 
 Only if you tick Changes in the store, in the Products section of the settings tab, and only for products that are already in the catalog. When the name, the SKU or the price of such a product changes, the plugin sends that field and no other. Saving a product without changing them, as a sale that lowers the stock does, sends nothing. A price you remove in the store is not cleared at Stackin, and a variable product has no price of its own to send. When the same field changed at Stackin, the store wins. Turning the option on sends nothing by itself.
 
+= Does a new product of the store enter the catalog at Stackin? =
+
+Only when it is first sold, unless you tick New products, in the Products section of the settings tab, or click Send the products now. With the option ticked, a product that is published and has no item gets one. The button does it for every published product without an item, whatever the option says. The item is created without fiscal codes, and you classify it at Stackin.
+
+= Does an inactive item take a product out of the store? =
+
+Only if you tick Inactive items and click Update the products from Stackin, because Stackin does not tell the store when an item changes. The plugin then takes to draft the published products whose item is inactive, and publishes again only the ones it took to draft, once the item is active. A product you put in draft yourself, or in the trash, is never published by the plugin, and never makes an item inactive.
+
 = Where is the access to Stackin kept? =
 
 In the database of your store, encrypted with a key that comes from the security keys of wp-config.php. An API key defined in wp-config.php is not copied to the database.
@@ -108,6 +116,8 @@ This plugin connects to Stackin (api.stackin.io and sdk.stackin.io; its panel is
 * The first time a product is sold, it sends its name, SKU and price to the catalog of the company at Stackin.
 * When you click Sync the images now, or, with Sync automatically ticked, when the images of a product change or it enters the catalog, it reads the items of the products in the catalog and sends the public addresses of their images, and Stackin downloads them. It downloads the new images of those items from the storage address that Stackin answers, at amazonaws.com. It also asks Stackin to change the main image of an item, and to remove the images sent by your store that you took out of a product or replaced.
 * When Changes in the store is ticked and the name, the SKU or the price of a product in the catalog changes, it sends the new value of that field to the item of the product at Stackin.
+* When New products is ticked, or when you click Send the products now, it creates at Stackin an item with the name, SKU and price of each published product that has none.
+* When you click Update the products from Stackin with Inactive items ticked, it reads the items of the products from Stackin.
 * It asks Stackin to remove the store when you disconnect, deactivate or delete the plugin.
 * When you click Open in the Stackin panel, it asks for a code that works once and sends your browser with it to app.stackin.io.
 * When you open the settings tab, it reads the company name, CNPJ and environment, and whether the company can issue.

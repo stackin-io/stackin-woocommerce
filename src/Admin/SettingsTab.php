@@ -26,7 +26,9 @@ use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Invoice\RecipientAddress;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
+use Stackin\WooCommerce\Products\NewProductJob;
 use Stackin\WooCommerce\Products\Options;
+use Stackin\WooCommerce\Products\StatusJob;
 use Stackin\WooCommerce\Vendor\Stackin\Invoice;
 use WC_Product;
 
@@ -47,6 +49,8 @@ final class SettingsTab {
 	public const SYNC        = 'stackin_sync';
 	public const OPEN_PANEL  = 'stackin_open_panel';
 	public const SYNC_IMAGES = 'stackin_sync_images';
+	public const SEND_NEW    = 'stackin_send_new_products_now';
+	public const APPLY_STATE = 'stackin_apply_item_state_now';
 
 	private const NONCE         = 'stackin_nonce';
 	private const CONNECTED     = 'connected';
@@ -58,6 +62,11 @@ final class SettingsTab {
 	private const NOT_REMOVED   = 'not_removed';
 	private const IMAGES_QUEUED = 'images_queued';
 	private const IMAGES_BUSY   = 'images_busy';
+	private const NEW_QUEUED    = 'new_queued';
+	private const NEW_BUSY      = 'new_busy';
+	private const STATE_QUEUED  = 'state_queued';
+	private const STATE_BUSY    = 'state_busy';
+	private const STATE_OFF     = 'state_off';
 	private const NO_ITEMS      = 'no_items';
 	private const IMAGE_ROWS    = 20;
 	private const SIMPLES       = array( '1', '2', '4' );
@@ -96,6 +105,8 @@ final class SettingsTab {
 		add_action( 'admin_post_' . self::SYNC, array( $this, 'handle_sync' ) );
 		add_action( 'admin_post_' . self::OPEN_PANEL, array( $this, 'handle_open_panel' ) );
 		add_action( 'admin_post_' . self::SYNC_IMAGES, array( $this, 'handle_sync_images' ) );
+		add_action( 'admin_post_' . self::SEND_NEW, array( $this, 'handle_send_new' ) );
+		add_action( 'admin_post_' . self::APPLY_STATE, array( $this, 'handle_apply_state' ) );
 		add_action( 'admin_post_' . Authorization::CALLBACK_ACTION, array( $this, 'handle_callback' ) );
 	}
 
@@ -247,6 +258,42 @@ final class SettingsTab {
 	}
 
 	/**
+	 * Queues the products of the store that have no item yet.
+	 */
+	public function handle_send_new(): void {
+		$this->authorize( self::SEND_NEW );
+
+		if ( null === $this->store->get() ) {
+			$this->leave( ConnectionError::NOT_CONNECTED );
+		}
+
+		$this->leave( NewProductJob::enqueue_all() ? self::NEW_QUEUED : self::NEW_BUSY );
+	}
+
+	/**
+	 * Queues the products of the catalog, to take to draft the ones whose item is inactive.
+	 */
+	public function handle_apply_state(): void {
+		$this->authorize( self::APPLY_STATE );
+
+		$connection = $this->store->get();
+
+		if ( null === $connection ) {
+			$this->leave( ConnectionError::NOT_CONNECTED );
+		}
+
+		if ( ! Options::drafts_inactive() ) {
+			$this->leave( self::STATE_OFF );
+		}
+
+		if ( array() === ImageJob::products( Catalog::META, Catalog::scope( $connection ), 1 ) ) {
+			$this->leave( self::NO_ITEMS );
+		}
+
+		$this->leave( StatusJob::enqueue_all() ? self::STATE_QUEUED : self::STATE_BUSY );
+	}
+
+	/**
 	 * Shows the tab.
 	 */
 	public function render(): void {
@@ -281,6 +328,7 @@ final class SettingsTab {
 		woocommerce_admin_fields( self::image_settings() );
 		$this->render_images( $connection );
 		woocommerce_admin_fields( self::product_settings() );
+		$this->render_products();
 
 		if ( FieldRules::has_a_checkout() ) {
 			woocommerce_admin_fields( self::checkout_settings() );
@@ -430,6 +478,20 @@ final class SettingsTab {
 				'default' => 'no',
 			),
 			array(
+				'type'    => 'checkbox',
+				'id'      => Options::SEND_NEW,
+				'title'   => __( 'New products', 'stackin-nfe-for-woocommerce' ),
+				'desc'    => __( 'Give an item in the catalog to a product as soon as it is published in the store, instead of when it is first sold. The item has no fiscal codes: you classify it at Stackin.', 'stackin-nfe-for-woocommerce' ),
+				'default' => 'no',
+			),
+			array(
+				'type'    => 'checkbox',
+				'id'      => Options::DRAFT_INACTIVE,
+				'title'   => __( 'Inactive items', 'stackin-nfe-for-woocommerce' ),
+				'desc'    => __( 'Take a product to draft when its item is inactive at Stackin, and publish it again when the item is active, if this plugin took it to draft. It happens when you click Update the products from Stackin. Stackin does not tell the store when an item changes.', 'stackin-nfe-for-woocommerce' ),
+				'default' => 'no',
+			),
+			array(
 				'type' => 'sectionend',
 				'id'   => 'stackin_products',
 			),
@@ -550,6 +612,16 @@ final class SettingsTab {
 		echo '</td></tr></tbody></table>';
 
 		$this->render_button( self::DISCONNECT, __( 'Disconnect', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
+	}
+
+	/**
+	 * Shows the buttons that bring the products to the catalog and the state of the items to the products.
+	 */
+	private function render_products(): void {
+		printf( '<p>%s</p>', esc_html__( 'A product that is already published enters the catalog with this button, whatever the option above says.', 'stackin-nfe-for-woocommerce' ) );
+		$this->render_button( self::SEND_NEW, __( 'Send the products now', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
+		printf( '<p>%s</p>', esc_html__( 'With Inactive items ticked, this button reads the items and takes to draft the products whose item is inactive.', 'stackin-nfe-for-woocommerce' ) );
+		$this->render_button( self::APPLY_STATE, __( 'Update the products from Stackin', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
 	}
 
 	/**
@@ -777,6 +849,11 @@ final class SettingsTab {
 			self::NOT_REMOVED               => __( 'The store is disconnected, but Stackin did not confirm that it left the integrations of the company. To remove it, connect to the same company again and then disconnect.', 'stackin-nfe-for-woocommerce' ),
 			self::IMAGES_QUEUED             => __( 'The images are being synced in the background. What fails appears below.', 'stackin-nfe-for-woocommerce' ),
 			self::IMAGES_BUSY               => __( 'The images are already waiting to be synced.', 'stackin-nfe-for-woocommerce' ),
+			self::NEW_QUEUED                => __( 'The products without an item are being sent to the catalog in the background.', 'stackin-nfe-for-woocommerce' ),
+			self::NEW_BUSY                  => __( 'The products are already waiting to be sent.', 'stackin-nfe-for-woocommerce' ),
+			self::STATE_QUEUED              => __( 'The products are being updated from their items in the background.', 'stackin-nfe-for-woocommerce' ),
+			self::STATE_BUSY                => __( 'The products are already waiting to be updated.', 'stackin-nfe-for-woocommerce' ),
+			self::STATE_OFF                 => __( 'Tick Inactive items and save before updating the products.', 'stackin-nfe-for-woocommerce' ),
 			self::NO_ITEMS                  => __( 'No product is in the catalog of this company and environment yet. A product enters it when it is first sold.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::NOT_CONNECTED  => __( 'The store is not connected to Stackin.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::NOT_LISTED     => __( 'The store is not in the integrations of the company any more. List it again below.', 'stackin-nfe-for-woocommerce' ),
