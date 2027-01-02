@@ -50,7 +50,7 @@ final class ImageSync {
 	 */
 	public function run( WC_Product $product, string $item_id, string $account_id, bool $continues = false ): bool {
 		$state   = ImageState::of( $product, $item_id );
-		$problem = $this->problem_of( $item_id, "woocommerce:{$account_id}:product:{$product->get_id()}" );
+		$problem = $this->problem_of( $item_id );
 
 		if ( '' !== $problem ) {
 			$state->stop( $product, $problem );
@@ -102,15 +102,14 @@ final class ImageSync {
 	}
 
 	/**
-	 * Why an item cannot be synced, empty when it can. Only the store that added the item touches its images.
+	 * Why an item cannot be synced, empty when it can.
 	 *
-	 * @param string $item_id   Id of the item.
-	 * @param string $reference Reference the product gives to its item.
+	 * @param string $item_id Id of the item.
 	 * @throws ApiError When Stackin does not take requests now.
 	 */
-	private function problem_of( string $item_id, string $reference ): string {
+	private function problem_of( string $item_id ): string {
 		try {
-			$item = $this->call( static fn ( ImageClient $client ): array => $client->item( $item_id ) );
+			$this->call( static fn ( ImageClient $client ): array => $client->item( $item_id ) );
 		} catch ( ApiError $error ) {
 			if ( 404 === $error->statusCode ) {
 				return ImageError::ITEM_GONE;
@@ -119,7 +118,7 @@ final class ImageSync {
 			throw $error;
 		}
 
-		return ( $item['external_reference'] ?? null ) === $reference ? '' : ImageError::OTHER_ITEM;
+		return '';
 	}
 
 	/**

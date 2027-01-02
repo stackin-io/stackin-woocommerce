@@ -567,10 +567,6 @@ msgstr "Uma imagem da Stackin não pôde ser baixada, ou não é a que a Stackin
 msgid "The media library of the store did not save an image of Stackin."
 msgstr "A biblioteca de mídia da loja não salvou uma imagem da Stackin."
 
-#: src/Images/ImageError.php:78
-msgid "The item at Stackin belongs to another product or to another store, so its images were not touched."
-msgstr "O item na Stackin pertence a outro produto ou a outra loja, então as imagens dele não foram alteradas."
-
 #: src/Images/ImageError.php:79
 msgid "The item was deleted at Stackin. The product enters the catalog again when it is sold."
 msgstr "O item foi excluído na Stackin. O produto entra de novo no catálogo quando for vendido."
