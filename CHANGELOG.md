@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.0 — 2027-01-02
+
+### Features
+- **images:** sincroniza as imagens dos produtos com o catálogo nos dois sentidos (#98) (#99)
+- **privacy:** export and erase personal data with the WordPress tools (#89)
+
 ## v0.3.1 — 2027-01-01
 
 ### Bug Fixes
