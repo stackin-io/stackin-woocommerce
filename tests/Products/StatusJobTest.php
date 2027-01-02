@@ -57,7 +57,7 @@ final class StatusJobTest extends WP_UnitTestCase {
 	public function test_follows_the_item_and_publishes_only_what_it_drafted(): void {
 		$product = OrderFactory::product();
 
-		StatusJob::apply( $product, new CatalogItem( 'item-1', 'product', is_active: false ) );
+		StatusJob::apply( $this->fresh( $product ), new CatalogItem( 'item-1', 'product', is_active: false ) );
 		$this->assertSame( 'draft', $this->fresh( $product )->get_status() );
 
 		StatusJob::apply( $this->fresh( $product ), new CatalogItem( 'item-1', 'product' ) );
@@ -73,7 +73,7 @@ final class StatusJobTest extends WP_UnitTestCase {
 	 */
 	public function test_forgets_the_mark_of_a_product_published_by_hand(): void {
 		$product = OrderFactory::product();
-		StatusJob::apply( $product, new CatalogItem( 'item-1', 'product', is_active: false ) );
+		StatusJob::apply( $this->fresh( $product ), new CatalogItem( 'item-1', 'product', is_active: false ) );
 		$drafted = $this->fresh( $product );
 		$drafted->set_status( 'publish' );
 		$drafted->save();
