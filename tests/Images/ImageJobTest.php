@@ -9,14 +9,17 @@ declare( strict_types=1 );
 
 namespace Stackin\WooCommerce\Tests\Images;
 
+use Stackin\WooCommerce\Connection\Api;
 use Stackin\WooCommerce\Images\ImageDownload;
 use Stackin\WooCommerce\Images\ImageError;
 use Stackin\WooCommerce\Images\ImageJob;
 use Stackin\WooCommerce\Images\ImageState;
 use Stackin\WooCommerce\Images\ImageSync;
 use Stackin\WooCommerce\Images\Media;
+use Stackin\WooCommerce\Plugin;
 use Stackin\WooCommerce\Invoice\Catalog;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
+use Stackin\WooCommerce\Tests\Support\FakeGallery;
 use Stackin\WooCommerce\Tests\Support\OrderFactory;
 use WC_Product;
 use WP_UnitTestCase;
@@ -56,6 +59,7 @@ final class ImageJobTest extends WP_UnitTestCase {
 	 */
 	public function test_queues_the_products_of_the_catalog(): void {
 		$linked = $this->linked();
+		$this->linked( array(), 'outra:homologation' );
 		OrderFactory::product();
 
 		$this->assertTrue( ImageJob::enqueue_all() );
@@ -108,6 +112,69 @@ final class ImageJobTest extends WP_UnitTestCase {
 		$this->job->run( $product->get_id(), 5 );
 		$this->assertCount( 1, $this->queued() );
 		$this->assertSame( array( ImageError::UNAVAILABLE ), ImageState::problems( $this->fresh( $product ) ) );
+	}
+
+	/**
+	 * The time that Stackin asks for is respected, and a refused permission is told at once.
+	 */
+	public function test_waits_what_stackin_asks_and_does_not_insist_on_a_refusal(): void {
+		$product = $this->linked();
+		$this->kit->stackin->will_answer( 429, array( 'detail' => 'slow down' ), array( 'Retry-After' => '7200' ) )->will_answer( 403, array( 'detail' => 'no' ) );
+
+		$this->job->run( $product->get_id() );
+		$this->assertGreaterThan( time() + 7000, as_next_scheduled_action( ImageJob::HOOK ) );
+
+		$this->job->run( $product->get_id() );
+		$this->assertCount( 1, $this->queued() );
+		$this->assertSame( array( ImageError::DENIED ), ImageState::problems( $this->fresh( $product ) ) );
+	}
+
+	/**
+	 * What does not fit the time of a run goes on in another job.
+	 */
+	public function test_goes_on_in_another_job(): void {
+		$attachment = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'a.png',
+				'post_mime_type' => 'image/png',
+			)
+		);
+		$product    = $this->linked( array( 'image_id' => $attachment ) );
+		$gallery    = new FakeGallery();
+		$api        = new Api( $this->kit->store, $this->kit->lock, $gallery->attach( ... ) );
+
+		$gallery->reference = "woocommerce:{$this->kit->accounts->get()['id']}:product:{$product->get_id()}";
+		( new ImageJob( $this->kit->store, $this->kit->accounts, new ImageSync( $api, new Media( new ImageDownload() ), 0 ) ) )->run( $product->get_id() );
+
+		$this->assertSame( array( array( $product->get_id(), 1, true ) ), $this->queued() );
+	}
+
+	/**
+	 * A product that cannot sync is not queued again by a save that changes no image.
+	 */
+	public function test_does_not_insist_on_every_save(): void {
+		update_option( ImageJob::AUTOMATIC_OPTION, 'yes' );
+		$product = $this->linked( array( 'image_id' => self::factory()->attachment->create() ) );
+		$this->kit->stackin->will_answer( 404, array( 'detail' => array( 'code' => 'ITEM_NOT_FOUND' ) ) );
+		$this->job->run( $product->get_id() );
+
+		$this->job->product_saved( $product->get_id() );
+
+		$this->assertSame( array(), $this->queued() );
+	}
+
+	/**
+	 * The plugin adds the hooks, and deactivating it removes what waits.
+	 */
+	public function test_is_part_of_the_plugin(): void {
+		$this->assertTrue( has_action( ImageJob::HOOK ) );
+		$this->assertTrue( has_action( ImageJob::ALL ) );
+		$this->assertContains( Catalog::META, apply_filters( 'woocommerce_duplicate_product_exclude_meta', array(), array() ) );
+
+		ImageJob::enqueue_all();
+		$this->kit->store->clear();
+		( new Plugin( dirname( __DIR__, 2 ) . '/stackin-nfe-for-woocommerce.php' ) )->deactivate();
+		$this->assertFalse( as_has_scheduled_action( ImageJob::ALL ) );
 	}
 
 	/**

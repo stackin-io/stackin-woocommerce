@@ -77,7 +77,7 @@ final class ImageDownload {
 	}
 
 	/**
-	 * Whether an address is HTTPS on the usual port of a host that is public by name and by every IP address.
+	 * Whether an address is HTTPS on the usual port of a host that is public by name and by every IPv4 address.
 	 *
 	 * @param string $url Address.
 	 */
@@ -100,7 +100,7 @@ final class ImageDownload {
 	}
 
 	/**
-	 * IP addresses of a host.
+	 * IPv4 addresses of a host.
 	 *
 	 * @param string $host Name of the host.
 	 * @return list<string>

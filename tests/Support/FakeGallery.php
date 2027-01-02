@@ -142,7 +142,7 @@ final class FakeGallery {
 	}
 
 	/**
-	 * Adds an image at Stackin.
+	 * Adds an image at Stackin, which writes each file again and so stores other bytes than the ones it received.
 	 *
 	 * @param string               $body   File.
 	 * @param array<string, mixed> $fields Fields that replace the defaults.
@@ -153,12 +153,13 @@ final class FakeGallery {
 
 		$image_id            = "image-{$this->last}";
 		$url                 = self::HOST . "{$image_id}?signature=secret";
-		$this->files[ $url ] = $body;
+		$this->files[ $url ] = $body . "\0";
 		$this->images[]      = array_merge(
 			array(
 				'id'                 => $image_id,
 				'url'                => $url,
-				'checksum'           => hash( 'sha256', $body ),
+				'checksum'           => hash( 'sha256', $this->files[ $url ] ),
+				'received'           => hash( 'sha256', $body ),
 				'is_primary'         => array() === $this->images,
 				'source'             => 'manual',
 				'external_reference' => null,
@@ -204,6 +205,16 @@ final class FakeGallery {
 		}
 
 		return '';
+	}
+
+	/**
+	 * An image by its id.
+	 *
+	 * @param string $image_id Id of the image.
+	 * @return array<string, mixed>
+	 */
+	public function image( string $image_id ): array {
+		return array_column( $this->images, null, 'id' )[ $image_id ];
 	}
 
 	/**
@@ -288,14 +299,28 @@ final class FakeGallery {
 			);
 		}
 
+		$file = (string) file_get_contents( wp_upload_dir()['basedir'] . substr( $body['url'], (int) strpos( $body['url'], '/uploads/' ) + strlen( '/uploads' ) ) );
+
 		foreach ( $this->images as $image ) {
-			if ( $image['external_reference'] === $body['external_reference'] ) {
+			if ( $image['external_reference'] === $body['external_reference'] || hash( 'sha256', $file ) === $image['received'] ) {
 				return self::json( 200, $image );
 			}
 		}
 
+		if ( count( $this->images ) >= 10 ) {
+			return self::json(
+				409,
+				array(
+					'detail' => array(
+						'code'    => 'ITEM_IMAGE_LIMIT_REACHED',
+						'message' => 'full',
+					),
+				)
+			);
+		}
+
 		$this->add(
-			"stored {$body['external_reference']}",
+			$file,
 			array(
 				'source'             => $body['source'],
 				'external_reference' => $body['external_reference'],

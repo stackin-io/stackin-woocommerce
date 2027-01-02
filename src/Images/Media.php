@@ -56,7 +56,7 @@ final class Media {
 	 * @return list<int>
 	 */
 	public static function of( WC_Product $product ): array {
-		$ids = array_unique( array_map( 'intval', array( $product->get_image_id(), ...$product->get_gallery_image_ids() ) ) );
+		$ids = array_unique( array_map( 'intval', array( $product->get_image_id( 'edit' ), ...$product->get_gallery_image_ids( 'edit' ) ) ) );
 
 		return array_values( array_filter( $ids, static fn ( int $id ): bool => $id > 0 && 'attachment' === get_post_type( $id ) ) );
 	}
@@ -119,6 +119,8 @@ final class Media {
 		$known    = self::imported( $image_id );
 
 		if ( null !== $known ) {
+			self::finish( $known );
+
 			return $known;
 		}
 
@@ -150,31 +152,36 @@ final class Media {
 			throw new ImageError( 'not_saved' );
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/image.php';
-
-		wp_update_attachment_metadata( $attachment, wp_generate_attachment_metadata( $attachment, $upload['file'] ) );
+		self::finish( $attachment );
 
 		return $attachment;
 	}
 
 	/**
-	 * Puts an attachment at the end of the gallery of a product.
+	 * Puts an attachment at the end of the gallery of a product, or as its main image when it has none at all.
 	 *
 	 * @param int $product_id Id of the product.
 	 * @param int $attachment Id of the attachment.
 	 */
 	public static function add( int $product_id, int $attachment ): void {
-		self::change( $product_id, static fn ( int $main, array $gallery ): array => array( $main, $attachment === $main ? $gallery : array( ...$gallery, $attachment ) ) );
+		self::change( $product_id, static fn ( int $main, array $gallery ): array => 0 === $main && array() === $gallery ? array( $attachment, array() ) : array( $main, $attachment === $main ? $gallery : array( ...$gallery, $attachment ) ) );
 	}
 
 	/**
-	 * Takes an attachment out of a product. It stays in the media library.
+	 * Takes an attachment out of a product. It stays in the media library, and the first image of the gallery takes the place of the main one.
 	 *
 	 * @param int $product_id Id of the product.
 	 * @param int $attachment Id of the attachment.
 	 */
 	public static function remove( int $product_id, int $attachment ): void {
-		self::change( $product_id, static fn ( int $main, array $gallery ): array => array( $attachment === $main ? 0 : $main, array_diff( $gallery, array( $attachment ) ) ) );
+		self::change(
+			$product_id,
+			static function ( int $main, array $gallery ) use ( $attachment ): array {
+				$left = array_values( array_diff( $gallery, array( $attachment ) ) );
+
+				return $attachment === $main ? array( $left[0] ?? 0, array_slice( $left, 1 ) ) : array( $main, $left );
+			}
+		);
 	}
 
 	/**
@@ -213,7 +220,7 @@ final class Media {
 			return;
 		}
 
-		[ $main, $gallery ] = $edit( (int) $product->get_image_id(), array_values( array_map( 'intval', $product->get_gallery_image_ids() ) ) );
+		[ $main, $gallery ] = $edit( (int) $product->get_image_id( 'edit' ), array_values( array_map( 'intval', $product->get_gallery_image_ids( 'edit' ) ) ) );
 
 		$product->set_image_id( 0 === $main ? '' : $main );
 		$product->set_gallery_image_ids( array_values( array_unique( $gallery ) ) );
@@ -225,6 +232,23 @@ final class Media {
 		} finally {
 			self::$is_saving = false;
 		}
+	}
+
+	/**
+	 * Creates the sizes of an imported image, unless it has them.
+	 *
+	 * @param int $attachment Id of the attachment.
+	 */
+	private static function finish( int $attachment ): void {
+		$file = get_attached_file( $attachment );
+
+		if ( false !== wp_get_attachment_metadata( $attachment ) || ! is_string( $file ) || ! is_file( $file ) ) {
+			return;
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+
+		wp_update_attachment_metadata( $attachment, wp_generate_attachment_metadata( $attachment, $file ) );
 	}
 
 	/**

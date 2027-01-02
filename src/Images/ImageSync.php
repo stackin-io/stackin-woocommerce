@@ -49,10 +49,11 @@ final class ImageSync {
 	 * @throws ApiError When Stackin does not take requests now.
 	 */
 	public function run( WC_Product $product, string $item_id, string $account_id, bool $continues = false ): bool {
+		$state   = ImageState::of( $product, $item_id );
 		$problem = $this->problem_of( $item_id, "woocommerce:{$account_id}:product:{$product->get_id()}" );
 
 		if ( '' !== $problem ) {
-			ImageState::keep_problems( $product, array( $problem ) );
+			$state->stop( $product, $problem );
 
 			return false;
 		}
@@ -60,13 +61,12 @@ final class ImageSync {
 		$gallery = $this->call( static fn ( ImageClient $client ): array => $client->gallery( $item_id ) );
 
 		if ( true !== ( $gallery['enabled'] ?? null ) ) {
-			ImageState::keep_problems( $product, array( ImageError::UNAVAILABLE ) );
+			$state->stop( $product, ImageError::UNAVAILABLE );
 
 			return false;
 		}
 
 		$deadline = time() + $this->seconds;
-		$state    = ImageState::of( $product, $item_id );
 		$images   = self::images( $gallery );
 		$before   = array_keys( $images );
 
@@ -76,7 +76,7 @@ final class ImageSync {
 
 		$this->forget( $product, $state, $images, $account_id );
 		$this->match( $product, $state, $images, $account_id );
-		$this->withdraw( $state, $images, $account_id );
+		$this->withdraw( $product, $state, $images, $account_id );
 		$state->save( $product );
 
 		$is_over = $this->send( $product, $state, $images, $account_id, (int) ( $gallery['max_images'] ?? 0 ), $deadline )
@@ -86,11 +86,13 @@ final class ImageSync {
 			return true;
 		}
 
+		$this->withdraw( $product, $state, $images, $account_id );
+
 		if ( array_keys( $images ) !== $before ) {
 			$images = self::images( $this->call( static fn ( ImageClient $client ): array => $client->gallery( $item_id ) ) );
 		}
 
-		$this->align_primary( $product, $state, $images );
+		$this->align_primary( $product, $state, $images, $account_id );
 
 		$current     = Media::fresh( $product->get_id() );
 		$state->seen = null === $current ? array() : Media::of( $current );
@@ -141,6 +143,10 @@ final class ImageSync {
 				Media::remove( $product->get_id(), $attachment );
 				unset( $state->pairs[ $attachment ] );
 
+				if ( ( $state->primary['attachment'] ?? 0 ) === $attachment ) {
+					self::follow_main( $product->get_id(), $state );
+				}
+
 				continue;
 			}
 
@@ -185,22 +191,52 @@ final class ImageSync {
 	}
 
 	/**
-	 * Removes at Stackin the images this store sent and the product does not have any more.
+	 * Removes at Stackin the images this store sent and the product does not have any more. The old file of an attachment stays until the new one is there.
 	 *
+	 * @param WC_Product                             $product    Product.
 	 * @param ImageState                             $state      State of the product.
 	 * @param array<string, array<array-key, mixed>> $images     Images of the item.
 	 * @param string                                 $account_id Id of the store at Stackin.
 	 */
-	private function withdraw( ImageState $state, array &$images, string $account_id ): void {
+	private function withdraw( WC_Product $product, ImageState $state, array &$images, string $account_id ): void {
+		$waiting = self::unpaired( $product->get_id(), $state );
+
 		foreach ( $images as $image_id => $image ) {
-			if ( $state->knows( $image_id ) || ! self::is_ours( $image, $account_id ) ) {
-				continue;
+			if ( self::is_ours( $image, $account_id ) && ! $state->knows( $image_id ) && ! in_array( self::attachment_in( $image ), $waiting, true ) ) {
+				$this->remove( $state, $images, $image_id );
 			}
+		}
+	}
 
-			$this->attempt( $state, "image:{$image_id}", fn () => $this->call( static fn ( ImageClient $client ) => $client->delete( $state->item_id, $image_id ) ) );
+	/**
+	 * Removes one image at Stackin.
+	 *
+	 * @param ImageState                             $state    State of the product.
+	 * @param array<string, array<array-key, mixed>> $images   Images of the item.
+	 * @param string                                 $image_id Id of the image.
+	 */
+	private function remove( ImageState $state, array &$images, string $image_id ): void {
+		$key = "image:{$image_id}";
 
-			if ( ! isset( $state->refused[ "image:{$image_id}" ] ) ) {
-				unset( $images[ $image_id ] );
+		$this->attempt( $state, $key, fn () => $this->call( static fn ( ImageClient $client ) => $client->delete( $state->item_id, $image_id ) ) );
+
+		if ( ! isset( $state->refused[ $key ] ) ) {
+			unset( $images[ $image_id ] );
+		}
+	}
+
+	/**
+	 * Makes room in a full item for the new file of an attachment, by removing its old one.
+	 *
+	 * @param ImageState                             $state      State of the product.
+	 * @param array<string, array<array-key, mixed>> $images     Images of the item.
+	 * @param string                                 $account_id Id of the store at Stackin.
+	 * @param int                                    $attachment Id of the attachment.
+	 */
+	private function make_room( ImageState $state, array &$images, string $account_id, int $attachment ): void {
+		foreach ( $images as $image_id => $image ) {
+			if ( self::is_ours( $image, $account_id ) && self::attachment_in( $image ) === $attachment && ! $state->knows( $image_id ) ) {
+				$this->remove( $state, $images, $image_id );
 			}
 		}
 	}
@@ -224,16 +260,20 @@ final class ImageSync {
 				continue;
 			}
 
-			if ( count( $images ) >= $limit ) {
-				$state->refused[ $key ] = ImageError::LIMIT;
-
-				continue;
-			}
-
 			if ( time() >= $deadline ) {
 				$state->save( $product );
 
 				return false;
+			}
+
+			if ( count( $images ) >= $limit ) {
+				$this->make_room( $state, $images, $account_id, $attachment );
+			}
+
+			if ( count( $images ) >= $limit && ! self::has_unknown( $state, $images, $account_id ) ) {
+				$state->refused[ $key ] = ImageError::LIMIT;
+
+				continue;
 			}
 
 			$this->attempt(
@@ -290,6 +330,10 @@ final class ImageSync {
 					$attachment = $this->media->import( $image, $product );
 					Media::add( $product->get_id(), $attachment );
 					$state->pair( $attachment, $image_id );
+
+					if ( null === $state->primary ) {
+						self::follow_main( $product->get_id(), $state, $attachment );
+					}
 				}
 			);
 			$state->save( $product );
@@ -299,13 +343,14 @@ final class ImageSync {
 	}
 
 	/**
-	 * Takes the main image to the side where it did not change. When both changed, the one of the store stays.
+	 * Takes the main image to the side where it did not change. When both changed, the one of the store stays. What waits for an image that failed is decided when that image arrives.
 	 *
-	 * @param WC_Product                             $product Product.
-	 * @param ImageState                             $state   State of the product.
-	 * @param array<string, array<array-key, mixed>> $images  Images of the item.
+	 * @param WC_Product                             $product    Product.
+	 * @param ImageState                             $state      State of the product.
+	 * @param array<string, array<array-key, mixed>> $images     Images of the item.
+	 * @param string                                 $account_id Id of the store at Stackin.
 	 */
-	private function align_primary( WC_Product $product, ImageState $state, array $images ): void {
+	private function align_primary( WC_Product $product, ImageState $state, array $images, string $account_id ): void {
 		$current = Media::fresh( $product->get_id() );
 		$primary = self::primary_of( $images );
 
@@ -313,14 +358,15 @@ final class ImageSync {
 			return;
 		}
 
-		$featured = (int) $current->get_image_id();
+		$featured = (int) $current->get_image_id( 'edit' );
 		$here     = $state->attachment_of( $primary, Media::of( $current ) );
 		$there    = $state->pairs[ $featured ]['image'] ?? '';
 		$last     = $state->primary;
 
 		$was_kept      = null !== $last && $last['attachment'] === $featured;
-		$chosen_there  = $was_kept && $last['image'] !== $primary && isset( $images[ $last['image'] ] );
-		$chosen_here   = null !== $last && ! $chosen_there && ( ! $was_kept || ! isset( $images[ $last['image'] ] ) );
+		$is_last_there = null !== $last && isset( $images[ $last['image'] ] );
+		$chosen_there  = $was_kept && $is_last_there && $last['image'] !== $primary;
+		$chosen_here   = null === $last ? self::are_ours( $images, $account_id ) : ! $chosen_there && ( ! $was_kept || ! $is_last_there );
 		$is_misaligned = isset( $images[ $there ] ) && $there !== $primary;
 
 		if ( null !== $here && ( 0 === $featured || ( $is_misaligned && $chosen_there ) ) ) {
@@ -329,11 +375,35 @@ final class ImageSync {
 		} elseif ( $is_misaligned && $chosen_here ) {
 			$this->call( static fn ( ImageClient $client ) => $client->set_primary( $state->item_id, $there ) );
 			$primary = $there;
+		} elseif ( '' === $there || ( $is_misaligned && $chosen_there ) ) {
+			return;
 		}
 
 		$state->primary = array(
 			'attachment' => $featured,
 			'image'      => $primary,
+		);
+	}
+
+	/**
+	 * Records that the plugin itself chose the main image of a product, so that the choice made at Stackin still counts.
+	 *
+	 * @param int        $product_id Id of the product.
+	 * @param ImageState $state      State of the product.
+	 * @param int|null   $expected   Attachment that has to be the main image, null for any.
+	 */
+	private static function follow_main( int $product_id, ImageState $state, ?int $expected = null ): void {
+		$product  = Media::fresh( $product_id );
+		$featured = null === $product ? 0 : (int) $product->get_image_id( 'edit' );
+		$image_id = $state->pairs[ $featured ]['image'] ?? '';
+
+		if ( null !== $expected && $expected !== $featured ) {
+			return;
+		}
+
+		$state->primary = '' === $image_id ? null : array(
+			'attachment' => $featured,
+			'image'      => $image_id,
 		);
 	}
 
@@ -383,6 +453,42 @@ final class ImageSync {
 		$product = Media::fresh( $product_id );
 
 		return null === $product ? array() : array_values( array_diff( Media::of( $product ), array_keys( $state->pairs ) ) );
+	}
+
+	/**
+	 * Whether the item has an image that came from somewhere else and has no attachment yet. One of them may be the same file that the store sends.
+	 *
+	 * @param ImageState                             $state      State of the product.
+	 * @param array<string, array<array-key, mixed>> $images     Images of the item.
+	 * @param string                                 $account_id Id of the store at Stackin.
+	 */
+	private static function has_unknown( ImageState $state, array $images, string $account_id ): bool {
+		foreach ( $images as $image_id => $image ) {
+			if ( ! $state->knows( $image_id ) && ! self::is_ours( $image, $account_id ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether this store sent every image of an item.
+	 *
+	 * @param array<string, array<array-key, mixed>> $images     Images of the item.
+	 * @param string                                 $account_id Id of the store at Stackin.
+	 */
+	private static function are_ours( array $images, string $account_id ): bool {
+		return array() === array_filter( $images, static fn ( array $image ): bool => ! self::is_ours( $image, $account_id ) );
+	}
+
+	/**
+	 * Attachment that the reference of an image names.
+	 *
+	 * @param array<array-key, mixed> $image Image that this store sent.
+	 */
+	private static function attachment_in( array $image ): int {
+		return (int) ( explode( ':', (string) $image['external_reference'] )[1] ?? 0 );
 	}
 
 	/**

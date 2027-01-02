@@ -103,7 +103,7 @@ When the NF-e of an order is authorized, the order screen of WooCommerce, with e
 
 ## Images of the products
 
-**Sync the images now**, in the settings tab, queues every product that already has an item in the catalog of the company, twenty a minute. With **Sync by itself** ticked, a product is also queued when its images change in the store and when it gets its item. It is off at first. Stackin sends no notice when an image changes there, so the button brings those changes. The permissions the merchant approved to connect are enough.
+**Sync the images now**, in the settings tab, queues every product that already has an item in the catalog of the company, twenty a minute. With **Sync automatically** ticked, a product is also queued when it is saved with other images or another main image, and when it gets its item. A file replaced in the same attachment needs the button. It is off at first. Stackin sends no notice when an image changes there, so the button brings those changes. The permissions the merchant approved to connect are enough.
 
 | | In the store | At Stackin |
 |---|---|---|
@@ -116,9 +116,10 @@ When the NF-e of an order is authorized, the order screen of WooCommerce, with e
 | Another main image | Follows the choice made at Stackin | Follows the choice made in the store, which wins when both changed |
 
 - The product keeps which attachment is which image, and each image sent has the reference `{store}:{attachment}:{file}`. A repeated sync, or one whose answer was lost, adds nothing again. The same file on both sides is one image.
+- A product screen that was open before a sync saves the images it had: those that arrived meanwhile leave the product, as if they were removed by hand.
 - The plugin never deletes a file of the store, and at Stackin it removes only images with a reference of this store. An item that belongs to another product or store is not touched, also after the plugin was deleted and installed again.
-- An item takes 10 images, in JPEG, PNG or WebP. An image over the limits goes in the largest copy of WordPress that fits. The tab lists the products whose images were not synced, with the reason.
-- An image of Stackin is downloaded with `wp_safe_remote_get`, only over HTTPS from a host with public addresses, without following a redirect, up to 5 MB, and is accepted only with the SHA-256 that the API gave and as a JPEG, PNG or WebP. Its address is signed and expires, and is never stored or logged.
+- An item takes 10 images, in JPEG, PNG or WebP. An image over the limits goes in the largest copy of WordPress that fits. The tab lists the products whose images were not synced, with the reason, up to 20 at a time.
+- An image of Stackin is downloaded with `wp_safe_remote_get`, only over HTTPS from a host with public IPv4 addresses, without following a redirect, up to 5 MB, and is accepted only with the SHA-256 that the API gave and as a JPEG, PNG or WebP. Its address is signed and expires, and is never stored or logged.
 - When Stackin does not answer, the product is tried again up to four times, over about 75 minutes.
 
 ## Orders in the Stackin panel

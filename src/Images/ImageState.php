@@ -75,23 +75,26 @@ final class ImageState {
 				'refused' => $this->refused,
 			)
 		);
-		self::keep_problems( $product, array_values( array_unique( $this->refused ) ) );
-	}
 
-	/**
-	 * Keeps why the images of a product were not synced, or that nothing failed.
-	 *
-	 * @param WC_Product   $product  Product.
-	 * @param list<string> $problems Constants of ImageError.
-	 */
-	public static function keep_problems( WC_Product $product, array $problems ): void {
-		if ( array() === $problems ) {
+		if ( array() === $this->refused ) {
 			$product->delete_meta_data( self::PROBLEMS_META );
 		} else {
-			$product->update_meta_data( self::PROBLEMS_META, $problems );
+			$product->update_meta_data( self::PROBLEMS_META, array_values( array_unique( $this->refused ) ) );
 		}
 
 		$product->save_meta_data();
+	}
+
+	/**
+	 * Keeps why no image of a product could be synced. The product waits for another change of its images, or for the merchant.
+	 *
+	 * @param WC_Product $product Product.
+	 * @param string     $reason  Constant of ImageError.
+	 */
+	public function stop( WC_Product $product, string $reason ): void {
+		$this->refused = array( 'product' => $reason );
+		$this->seen    = Media::of( $product );
+		$this->save( $product );
 	}
 
 	/**

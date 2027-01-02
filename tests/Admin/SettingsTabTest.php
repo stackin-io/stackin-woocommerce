@@ -111,16 +111,29 @@ final class SettingsTabTest extends WP_UnitTestCase {
 		$kit->connect();
 		$kit->stackin->will_answer( 200, ConnectionKit::readiness() );
 		$product = OrderFactory::product( array( 'name' => 'Boné <b>azul</b>' ) );
-		$product->update_meta_data( Catalog::META, array( 'id' => 'item-1' ) );
-		ImageState::keep_problems( $product, array( ImageError::LIMIT ) );
+		$product->update_meta_data(
+			Catalog::META,
+			array(
+				'scope' => ConnectionKit::COMPANY_ID . ':production',
+				'id'    => 'item-1',
+			)
+		);
+		( new ImageState( 'item-1' ) )->stop( $product, ImageError::LIMIT );
 
 		$_REQUEST['stackin_nonce'] = wp_create_nonce( SettingsTab::SYNC_IMAGES );
 
-		try {
-			$this->tab( $kit )->handle_sync_images();
-		} catch ( RuntimeException $redirect ) {
-			$this->assertSame( SettingsTab::url(), $redirect->getMessage() );
-		}
+		$this->click_sync_images( $kit );
+		$this->assertFalse( as_has_scheduled_action( ImageJob::ALL ) );
+
+		$product->update_meta_data(
+			Catalog::META,
+			array(
+				'scope' => ConnectionKit::COMPANY_ID . ':homologation',
+				'id'    => 'item-1',
+			)
+		);
+		$product->save_meta_data();
+		$this->click_sync_images( $kit );
 
 		$html = get_echo( array( $this->tab( $kit ), 'render' ) );
 		$this->assertTrue( as_has_scheduled_action( ImageJob::ALL ) );
@@ -351,6 +364,19 @@ final class SettingsTabTest extends WP_UnitTestCase {
 			'sync images' => array( 'handle_sync_images', SettingsTab::SYNC_IMAGES ),
 			'callback'    => array( 'handle_callback', '' ),
 		);
+	}
+
+	/**
+	 * Clicks the button that syncs the images.
+	 *
+	 * @param ConnectionKit $kit Connection classes.
+	 */
+	private function click_sync_images( ConnectionKit $kit ): void {
+		try {
+			$this->tab( $kit )->handle_sync_images();
+		} catch ( RuntimeException $redirect ) {
+			$this->assertSame( SettingsTab::url(), $redirect->getMessage() );
+		}
 	}
 
 	/**

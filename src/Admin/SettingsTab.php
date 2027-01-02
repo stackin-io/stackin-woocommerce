@@ -232,11 +232,13 @@ final class SettingsTab {
 	public function handle_sync_images(): void {
 		$this->authorize( self::SYNC_IMAGES );
 
-		if ( null === $this->store->get() ) {
+		$connection = $this->store->get();
+
+		if ( null === $connection ) {
 			$this->leave( ConnectionError::NOT_CONNECTED );
 		}
 
-		if ( array() === ImageJob::products( Catalog::META, 1 ) ) {
+		if ( array() === ImageJob::products( Catalog::META, Catalog::scope( $connection ), 1 ) ) {
 			$this->leave( self::NO_ITEMS );
 		}
 
@@ -388,13 +390,13 @@ final class SettingsTab {
 				'type'  => 'title',
 				'id'    => 'stackin_images',
 				'title' => __( 'Images of the products', 'stackin-nfe-for-woocommerce' ),
-				'desc'  => __( 'The main image and the gallery of each product go to its item in the catalog of Stackin, and the images added at Stackin come to the store. It covers the products that are already in the catalog: a product enters it when it is first sold. An image you remove where it was added leaves the other side too, and the plugin never deletes a file of your media library.', 'stackin-nfe-for-woocommerce' ),
+				'desc'  => __( 'A sync takes the main image and the gallery of each product to its item in the catalog of Stackin, and brings the images added at Stackin to the store. It covers the products that are already in the catalog: a product enters it when it is first sold. An image you remove where it was added leaves the other side too, and the plugin never deletes a file of your media library.', 'stackin-nfe-for-woocommerce' ),
 			),
 			array(
 				'type'    => 'checkbox',
 				'id'      => ImageJob::AUTOMATIC_OPTION,
-				'title'   => __( 'Sync by itself', 'stackin-nfe-for-woocommerce' ),
-				'desc'    => __( 'Sync a product when its images change in the store and when it enters the catalog', 'stackin-nfe-for-woocommerce' ),
+				'title'   => __( 'Sync automatically', 'stackin-nfe-for-woocommerce' ),
+				'desc'    => __( 'Sync a product when it is saved with other images or another main image, and when it enters the catalog', 'stackin-nfe-for-woocommerce' ),
 				'default' => 'no',
 			),
 			array(
@@ -527,7 +529,7 @@ final class SettingsTab {
 		printf( '<p>%s</p>', esc_html__( 'Stackin does not tell the store when an image changes there. To bring it, use this button.', 'stackin-nfe-for-woocommerce' ) );
 		$this->render_button( self::SYNC_IMAGES, __( 'Sync the images now', 'stackin-nfe-for-woocommerce' ), 'button-secondary' );
 
-		$product_ids = ImageJob::products( ImageState::PROBLEMS_META, self::IMAGE_ROWS );
+		$product_ids = ImageJob::products( ImageState::PROBLEMS_META, '', self::IMAGE_ROWS + 1 );
 
 		if ( array() === $product_ids ) {
 			return;
@@ -535,7 +537,7 @@ final class SettingsTab {
 
 		printf( '<p><strong>%s</strong></p><ul class="ul-disc">', esc_html__( 'Images that were not synced:', 'stackin-nfe-for-woocommerce' ) );
 
-		foreach ( $product_ids as $product_id ) {
+		foreach ( array_slice( $product_ids, 0, self::IMAGE_ROWS ) as $product_id ) {
 			$product = wc_get_product( $product_id );
 
 			if ( $product instanceof WC_Product ) {
@@ -549,6 +551,10 @@ final class SettingsTab {
 		}
 
 		echo '</ul>';
+
+		if ( count( $product_ids ) > self::IMAGE_ROWS ) {
+			printf( '<p>%s</p>', esc_html__( 'More products have images that were not synced. They appear here as the ones above are solved.', 'stackin-nfe-for-woocommerce' ) );
+		}
 	}
 
 	/**
@@ -735,7 +741,7 @@ final class SettingsTab {
 			self::NOT_REMOVED               => __( 'The store is disconnected, but Stackin did not confirm that it left the integrations of the company. To remove it, connect to the same company again and then disconnect.', 'stackin-nfe-for-woocommerce' ),
 			self::IMAGES_QUEUED             => __( 'The images are being synced in the background. What fails appears below.', 'stackin-nfe-for-woocommerce' ),
 			self::IMAGES_BUSY               => __( 'The images are already waiting to be synced.', 'stackin-nfe-for-woocommerce' ),
-			self::NO_ITEMS                  => __( 'No product is in the catalog of Stackin yet. A product enters it when it is first sold.', 'stackin-nfe-for-woocommerce' ),
+			self::NO_ITEMS                  => __( 'No product is in the catalog of this company and environment yet. A product enters it when it is first sold.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::NOT_CONNECTED  => __( 'The store is not connected to Stackin.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::NOT_LISTED     => __( 'The store is not in the integrations of the company any more. List it again below.', 'stackin-nfe-for-woocommerce' ),
 			ConnectionError::PANEL_REFUSED  => __( 'Stackin refused to open this store in the panel.', 'stackin-nfe-for-woocommerce' ),

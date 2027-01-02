@@ -106,7 +106,7 @@ final class Catalog {
 	 *
 	 * @param Connection $connection Connection in force.
 	 */
-	private static function scope( Connection $connection ): string {
+	public static function scope( Connection $connection ): string {
 		return "{$connection->company_id}:{$connection->environment}";
 	}
 

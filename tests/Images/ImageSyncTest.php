@@ -131,8 +131,23 @@ final class ImageSyncTest extends WP_UnitTestCase {
 
 		$this->sync( $product );
 
-		$this->assertSame( array(), $this->gallery->changes() );
+		$this->assertCount( 1, $this->gallery->images );
+		$this->assertCount( 1, $this->images_of( $product ) );
 		$this->assertSame( array(), $this->gallery->downloads );
+	}
+
+	/**
+	 * The same file is recognized in a full item too, and the others stay in the store.
+	 */
+	public function test_recognizes_the_same_file_in_a_full_item(): void {
+		$product = $this->product( $this->attachment( 10 ), array( $this->attachment( 11 ) ) );
+		array_map( fn ( int $seed ): string => $this->gallery->add( self::png( $seed ) ), range( 1, 10 ) );
+
+		$this->sync( $product );
+
+		$this->assertCount( 10, $this->gallery->images );
+		$this->assertCount( 11, $this->images_of( $product ) );
+		$this->assertSame( array( ImageError::LIMIT ), $this->problems( $product ) );
 	}
 
 	/**
@@ -196,7 +211,8 @@ final class ImageSyncTest extends WP_UnitTestCase {
 		$this->change( $product, 0, array() );
 		$this->sync( $product );
 
-		$this->assertSame( array(), $this->gallery->changes() );
+		$this->assertCount( 1, $this->gallery->images );
+		$this->assertSame( array(), $this->gallery->downloads );
 		$this->assertSame( array(), $this->images_of( $product ) );
 	}
 
@@ -247,7 +263,7 @@ final class ImageSyncTest extends WP_UnitTestCase {
 		$this->assertCount( 3, $this->gallery->sent );
 		$this->assertCount( 2, $this->gallery->images );
 		$this->assertSame( $main, $this->images_of( $product )[0] );
-		$this->assertSame( $this->gallery->images[1]['id'], $this->gallery->primary() );
+		$this->assertSame( hash( 'sha256', self::png( 9 ) ), $this->gallery->image( $this->gallery->primary() )['received'] );
 	}
 
 	/**
@@ -267,6 +283,124 @@ final class ImageSyncTest extends WP_UnitTestCase {
 		$this->sync( $product );
 		$this->assertSame( array( $main, $other ), $this->images_of( $product ) );
 		$this->assertSame( $first, $this->gallery->primary() );
+	}
+
+	/**
+	 * The main image of the store becomes the primary one also when it was refused at first.
+	 */
+	public function test_sends_later_a_main_image_that_was_refused(): void {
+		[ $main, $other ]        = array( $this->attachment( 1 ), $this->attachment( 2 ) );
+		$product                 = $this->product( $main, array( $other ) );
+		$this->gallery->refusals = array( array( 422, 'ITEM_IMAGE_URL_UNREACHABLE' ) );
+
+		$this->sync( $product );
+		$this->assertStringStartsWith( "loja:{$other}:", $this->gallery->image( $this->gallery->primary() )['external_reference'] );
+
+		$this->sync( $product );
+		$this->assertStringStartsWith( "loja:{$main}:", $this->gallery->image( $this->gallery->primary() )['external_reference'] );
+		$this->assertSame( array( $main, $other ), $this->images_of( $product ) );
+	}
+
+	/**
+	 * The primary image of Stackin becomes the main one also when its download failed at first.
+	 */
+	public function test_brings_later_a_primary_image_that_failed(): void {
+		$product = $this->product();
+		$first   = $this->gallery->add( self::png( 1 ) );
+		$second  = $this->gallery->add( self::png( 2 ) );
+		$this->gallery->choose( $second );
+		$address = $this->gallery->image( $second )['url'];
+		$file    = $this->gallery->files[ $address ];
+		unset( $this->gallery->files[ $address ] );
+
+		$this->sync( $product );
+		$this->assertSame( array( $first ), array_map( array( Media::class, 'origin' ), $this->images_of( $product ) ) );
+		$this->assertSame( $this->images_of( $product )[0], (int) $this->fresh( $product )->get_image_id() );
+
+		$this->gallery->files[ $address ] = $file;
+		$this->sync( $product );
+		$this->assertSame( array( $second, $first ), array_map( array( Media::class, 'origin' ), $this->images_of( $product ) ) );
+		$this->assertSame( $second, $this->gallery->primary() );
+	}
+
+	/**
+	 * A product whose main image left at Stackin gets the next one of its gallery.
+	 */
+	public function test_never_leaves_a_gallery_without_a_main_image(): void {
+		$product = $this->product();
+		$there   = $this->gallery->add( self::png( 1 ) );
+		$this->sync( $product );
+		$own = $this->attachment( 2 );
+		$this->change( $product, $this->images_of( $product )[0], array( $own ) );
+		$this->sync( $product );
+
+		$this->gallery->remove( $this->gallery->images[1]['id'] );
+		$this->gallery->remove( $there );
+		$this->sync( $product );
+
+		$this->assertSame( $own, (int) $this->fresh( $product )->get_image_id() );
+	}
+
+	/**
+	 * The old file stays at Stackin while the new one is refused.
+	 */
+	public function test_keeps_the_old_file_until_the_new_one_is_there(): void {
+		$main    = $this->attachment( 1 );
+		$product = $this->product( $main );
+		$this->sync( $product );
+		file_put_contents( (string) get_attached_file( $main ), self::png( 9 ) );
+		$this->gallery->refusals = array( array( 422, 'ITEM_IMAGE_URL_UNREACHABLE' ) );
+
+		$this->sync( $product );
+		$this->assertCount( 1, $this->gallery->images );
+
+		$this->sync( $product );
+		$this->assertCount( 1, $this->gallery->images );
+		$this->assertSame( hash( 'sha256', self::png( 9 ) ), $this->gallery->images[0]['received'] );
+	}
+
+	/**
+	 * A filter that hides the gallery of a product does not empty it.
+	 */
+	public function test_keeps_a_gallery_that_a_filter_hides(): void {
+		[ $main, $other ] = array( $this->attachment( 1 ), $this->attachment( 2 ) );
+		$product          = $this->product( $main, array( $other ) );
+		$this->gallery->add( self::png( 3 ) );
+		add_filter( 'woocommerce_product_get_gallery_image_ids', '__return_empty_array' );
+
+		$this->sync( $product );
+
+		$this->assertCount( 2, $this->fresh( $product )->get_gallery_image_ids( 'edit' ) );
+		$this->assertCount( 3, $this->gallery->images );
+	}
+
+	/**
+	 * A large image goes in its largest copy that fits, and one without such a copy does not go.
+	 */
+	public function test_sends_a_copy_of_a_large_image(): void {
+		$attachment = $this->attachment( 1 );
+		$product    = $this->product( $attachment );
+		$data       = array(
+			'width'  => 5000,
+			'height' => 5000,
+			'file'   => _wp_relative_upload_path( (string) get_attached_file( $attachment ) ),
+			'sizes'  => array(),
+		);
+		wp_update_attachment_metadata( $attachment, $data );
+		$this->sync( $product );
+		$this->assertSame( array( ImageError::TOO_LARGE ), $this->problems( $product ) );
+
+		$data['sizes']['1536x1536'] = array(
+			'file'      => 'foto-copia.png',
+			'width'     => 1536,
+			'height'    => 1536,
+			'mime-type' => 'image/png',
+		);
+		file_put_contents( dirname( (string) get_attached_file( $attachment ) ) . '/foto-copia.png', self::png( 7 ) );
+		wp_update_attachment_metadata( $attachment, $data );
+		$this->sync( $product );
+		$this->assertStringEndsWith( '/foto-copia.png', $this->gallery->sent[0]['url'] );
+		$this->assertSame( array(), $this->problems( $product ) );
 	}
 
 	/**
@@ -452,6 +586,15 @@ final class ImageSyncTest extends WP_UnitTestCase {
 		$fresh = Media::fresh( $product->get_id() );
 
 		return null === $fresh ? array() : Media::of( $fresh );
+	}
+
+	/**
+	 * The product as the database has it.
+	 *
+	 * @param WC_Product $product Product.
+	 */
+	private function fresh( WC_Product $product ): WC_Product {
+		return Media::fresh( $product->get_id() ) ?? $product;
 	}
 
 	/**

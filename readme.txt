@@ -72,7 +72,7 @@ No. While that plugin is active, its fields stay in the classic checkout and thi
 
 = How do the images of the products sync? =
 
-Use Sync the images now in the settings tab, or choose there that a product syncs by itself when its images change in the store. Stackin does not tell the store about a change made there, so use the button to bring it. An item takes up to 10 images, in JPEG, PNG or WebP, and the site needs a public address with HTTPS. The tab lists what was not synced and why. The plugin never deletes a file of your media library, and at Stackin it removes only images that your store sent. The images of variations and the order of the gallery are not synced.
+Use Sync the images now in the settings tab, or tick Sync automatically there: a product then syncs when it is saved with other images or another main image, and when it enters the catalog. A file replaced in the same image needs the button. Stackin does not tell the store about a change made there, so use the button to bring it. An item takes up to 10 images, in JPEG, PNG or WebP, and the site needs a public address with HTTPS. The tab lists the products that were not synced and why, up to 20 at a time. The plugin never deletes a file of your media library, and at Stackin it removes only images that your store sent. The images of variations and the order of the gallery are not synced.
 
 = Where is the access to Stackin kept? =
 
@@ -102,7 +102,7 @@ This plugin connects to Stackin (api.stackin.io and sdk.stackin.io; its panel is
 * When an order is paid, or when you choose Issue NF-e now, it sends what the NF-e needs: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, weight, freight, discount and payment method of the order. It then reads the result, and repeats an unanswered request for a few hours.
 * When you click Download DANFE (PDF) in an order, it sends the access key of its NF-e and asks for the PDF, which goes to your browser and is not kept.
 * The first time a product is sold, it sends its name, SKU and price to the catalog of the company at Stackin.
-* When you click Sync the images now, or when the images of a product change if you chose the sync by itself, it sends the public addresses of the images of the products that are in the catalog, and Stackin downloads them. It reads the images of their items and downloads the new ones from the storage address that Stackin answers, at amazonaws.com. It also asks Stackin to remove the images that you took out of a product.
+* When you click Sync the images now, or, with Sync automatically ticked, when the images of a product change or it enters the catalog, it reads the items of the products in the catalog and sends the public addresses of their images, and Stackin downloads them. It downloads the new images of those items from the storage address that Stackin answers, at amazonaws.com. It also asks Stackin to change the main image of an item, and to remove the images sent by your store that you took out of a product or replaced.
 * It asks Stackin to remove the store when you disconnect, deactivate or delete the plugin.
 * When you click Open in the Stackin panel, it asks for a code that works once and sends your browser with it to app.stackin.io.
 * When you open the settings tab, it reads the company name, CNPJ and environment, and whether the company can issue.
@@ -122,7 +122,7 @@ The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stacki
 == Upgrade Notice ==
 
 = 0.4.0 =
-The images of the products sync with the catalog of Stackin, both ways, when you ask in the settings tab.
+The images of the products sync with the catalog of Stackin, both ways, with a button in the settings tab or automatically if you choose it.
 
 = 0.3.1 =
 The order screen now shows the number, the series and the access key of an authorized NF-e, and downloads its DANFE in PDF.
@@ -146,7 +146,7 @@ First version. It connects the store and does not issue invoices.
 
 = 0.4.0 =
 * Sync the images now, in the settings tab: the main image and the gallery of the products in the catalog go to Stackin, and the images added there come to the store.
-* A setting, off at first, syncs a product by itself when its images change in the store.
+* Sync automatically, a setting that is off at first, syncs a product when its images change in the store and when it enters the catalog.
 * A copy of a product no longer shares the item of the original at Stackin.
 
 = 0.2.3 =

@@ -88,6 +88,19 @@ final class ImageDownloadTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A file over the limit of bytes or of pixels is refused.
+	 */
+	public function test_refuses_a_file_over_the_limits(): void {
+		$heavy = ImageSyncTest::png( 1 ) . str_repeat( 'a', ImageDownload::MAX_BYTES );
+		$this->answer( $heavy );
+		$this->assert_refused( $this->download( '93.184.216.34' ), 'https://images.example.com/a', $heavy );
+
+		$wide = substr_replace( ImageSyncTest::png( 1 ), pack( 'NN', 5000, 5000 ), 16, 8 );
+		$this->answer( $wide );
+		$this->assert_refused( $this->download( '93.184.216.34' ), 'https://images.example.com/a', $wide );
+	}
+
+	/**
 	 * Checks that a fetch fails as a download.
 	 *
 	 * @param ImageDownload $download Download under test.

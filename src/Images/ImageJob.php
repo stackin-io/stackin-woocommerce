@@ -126,11 +126,13 @@ final class ImageJob {
 	 * Spreads the products over time, so that the requests stay under the limit of Stackin.
 	 */
 	public function run_all(): void {
-		if ( null === $this->store->get() ) {
+		$connection = $this->store->get();
+
+		if ( null === $connection ) {
 			return;
 		}
 
-		foreach ( self::products( Catalog::META ) as $position => $product_id ) {
+		foreach ( self::products( Catalog::META, Catalog::scope( $connection ) ) as $position => $product_id ) {
 			self::enqueue( $product_id, intdiv( $position, self::PER_MINUTE ) * MINUTE_IN_SECONDS );
 		}
 	}
@@ -180,10 +182,11 @@ final class ImageJob {
 	 * Products that have a meta key, oldest first.
 	 *
 	 * @param string $meta_key Meta key.
+	 * @param string $contains Text that the value has, empty for any value.
 	 * @param int    $limit    Most products, -1 for all.
 	 * @return list<int>
 	 */
-	public static function products( string $meta_key, int $limit = -1 ): array {
+	public static function products( string $meta_key, string $contains = '', int $limit = -1 ): array {
 		return array_values(
 			get_posts(
 				array(
@@ -193,7 +196,13 @@ final class ImageJob {
 					'fields'         => 'ids',
 					'orderby'        => 'ID',
 					'order'          => 'ASC',
-					'meta_key'       => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+						array(
+							'key'     => $meta_key,
+							'value'   => $contains,
+							'compare' => 'LIKE',
+						),
+					),
 				)
 			)
 		);
@@ -215,7 +224,8 @@ final class ImageJob {
 			return;
 		}
 
-		$delay = self::DELAY * 2 ** ( $attempt - 1 );
+		$delay  = self::DELAY * 2 ** ( $attempt - 1 );
+		$reason = ImageError::UNAVAILABLE;
 
 		try {
 			if ( $this->sync->run( $product, $item_id, $this->accounts->get()['id'], $continues ) ) {
@@ -230,6 +240,11 @@ final class ImageJob {
 			$cause = '429';
 		} catch ( ApiError $error ) {
 			$cause = (string) $error->statusCode;
+
+			if ( $error->statusCode < 500 ) {
+				$attempt = self::ATTEMPTS;
+				$reason  = ImageError::DENIED;
+			}
 		} catch ( ConnectionFailedError | RuntimeException ) {
 			$cause = 'no answer';
 		}
@@ -240,7 +255,7 @@ final class ImageJob {
 			return;
 		}
 
-		ImageState::keep_problems( $product, array( ImageError::UNAVAILABLE ) );
+		ImageState::of( $product, $item_id )->stop( $product, $reason );
 		wc_get_logger()->warning( "The images of product {$product_id} were not synced with Stackin: {$cause}.", array( 'source' => 'stackin' ) );
 	}
 
