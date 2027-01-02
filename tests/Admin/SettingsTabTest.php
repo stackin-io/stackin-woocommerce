@@ -12,8 +12,13 @@ namespace Stackin\WooCommerce\Tests\Admin;
 use RuntimeException;
 use Stackin\WooCommerce\Admin\SettingsTab;
 use Stackin\WooCommerce\Checkout\FieldRules;
+use Stackin\WooCommerce\Images\ImageError;
+use Stackin\WooCommerce\Images\ImageJob;
+use Stackin\WooCommerce\Images\ImageState;
+use Stackin\WooCommerce\Invoice\Catalog;
 use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
+use Stackin\WooCommerce\Tests\Support\OrderFactory;
 use WP_UnitTestCase;
 use WPDieException;
 
@@ -96,6 +101,33 @@ final class SettingsTabTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'tax regime', $html );
 		$this->assertStringNotContainsString( 'access-1', $html );
 		$this->assertStringNotContainsString( 'refresh-1', $html );
+	}
+
+	/**
+	 * The button that syncs the images queues them, and the products that failed are listed with the reason.
+	 */
+	public function test_syncs_the_images(): void {
+		$kit = new ConnectionKit();
+		$kit->connect();
+		$kit->stackin->will_answer( 200, ConnectionKit::readiness() );
+		$product = OrderFactory::product( array( 'name' => 'Boné <b>azul</b>' ) );
+		$product->update_meta_data( Catalog::META, array( 'id' => 'item-1' ) );
+		ImageState::keep_problems( $product, array( ImageError::LIMIT ) );
+
+		$_REQUEST['stackin_nonce'] = wp_create_nonce( SettingsTab::SYNC_IMAGES );
+
+		try {
+			$this->tab( $kit )->handle_sync_images();
+		} catch ( RuntimeException $redirect ) {
+			$this->assertSame( SettingsTab::url(), $redirect->getMessage() );
+		}
+
+		$html = get_echo( array( $this->tab( $kit ), 'render' ) );
+		$this->assertTrue( as_has_scheduled_action( ImageJob::ALL ) );
+		$this->assertStringContainsString( 'being synced in the background', $html );
+		$this->assertStringContainsString( 'action=stackin_sync_images', html_entity_decode( $html ) );
+		$this->assertStringContainsString( 'as many images as it takes', $html );
+		$this->assertStringNotContainsString( '<b>azul</b>', $html );
 	}
 
 	/**
@@ -316,6 +348,7 @@ final class SettingsTabTest extends WP_UnitTestCase {
 			'same store'  => array( 'handle_same_store', SettingsTab::SAME_STORE ),
 			'sync'        => array( 'handle_sync', SettingsTab::SYNC ),
 			'open panel'  => array( 'handle_open_panel', SettingsTab::OPEN_PANEL ),
+			'sync images' => array( 'handle_sync_images', SettingsTab::SYNC_IMAGES ),
 			'callback'    => array( 'handle_callback', '' ),
 		);
 	}

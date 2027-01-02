@@ -4,7 +4,7 @@ Tags: nfe, nota fiscal, invoice, brazil, woocommerce
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.1
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,8 @@ In WooCommerce > Settings > Stackin you connect the store to one Stackin company
 Once the store is connected, the checkout asks a buyer in Brazil for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. A setting makes the CPF or CNPJ optional. The answers are kept in your store, in the order and in the account of the customer, and go to Stackin only in the request that issues the NF-e.
 
 The first time a product is sold, the plugin adds it to the catalog of your company at Stackin, without any fiscal code. You fill in the NCM and the CFOP there; a CFOP with only its last three digits, such as 102, works for buyers in any state. Until then its orders wait: the plugin never guesses a fiscal code.
+
+The images of those products can be synced with the catalog, both ways: the main image and the gallery go to Stackin, and the images added there come to the media library and to the product.
 
 Once the NF-e of an order is authorized, the order screen shows its number, its series and its access key, and a button that downloads the DANFE in PDF.
 
@@ -68,6 +70,10 @@ Yes. The same fields appear in the block and in the classic checkout, and the se
 
 No. While that plugin is active, its fields stay in the classic checkout and this plugin adds none there. The block checkout gets the fields of this plugin.
 
+= How do the images of the products sync? =
+
+Use Sync the images now in the settings tab, or choose there that a product syncs by itself when its images change in the store. Stackin does not tell the store about a change made there, so use the button to bring it. An item takes up to 10 images, in JPEG, PNG or WebP, and the site needs a public address with HTTPS. The tab lists what was not synced and why. The plugin never deletes a file of your media library, and at Stackin it removes only images that your store sent. The images of variations and the order of the gallery are not synced.
+
 = Where is the access to Stackin kept? =
 
 In the database of your store, encrypted with a key that comes from the security keys of wp-config.php. An API key defined in wp-config.php is not copied to the database.
@@ -96,6 +102,7 @@ This plugin connects to Stackin (api.stackin.io and sdk.stackin.io; its panel is
 * When an order is paid, or when you choose Issue NF-e now, it sends what the NF-e needs: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, weight, freight, discount and payment method of the order. It then reads the result, and repeats an unanswered request for a few hours.
 * When you click Download DANFE (PDF) in an order, it sends the access key of its NF-e and asks for the PDF, which goes to your browser and is not kept.
 * The first time a product is sold, it sends its name, SKU and price to the catalog of the company at Stackin.
+* When you click Sync the images now, or when the images of a product change if you chose the sync by itself, it sends the public addresses of the images of the products that are in the catalog, and Stackin downloads them. It reads the images of their items and downloads the new ones from the storage address that Stackin answers, at amazonaws.com. It also asks Stackin to remove the images that you took out of a product.
 * It asks Stackin to remove the store when you disconnect, deactivate or delete the plugin.
 * When you click Open in the Stackin panel, it asks for a code that works once and sends your browser with it to app.stackin.io.
 * When you open the settings tab, it reads the company name, CNPJ and environment, and whether the company can issue.
@@ -113,6 +120,9 @@ The source code and the build tools are public: [stackin-io/stackin-woocommerce]
 The folder vendor-prefixed holds the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and the libraries it needs, all under the MIT license, copied by [Strauss](https://github.com/BrianHenryIE/strauss) into the namespace of the plugin.
 
 == Upgrade Notice ==
+
+= 0.4.0 =
+The images of the products sync with the catalog of Stackin, both ways, when you ask in the settings tab.
 
 = 0.3.1 =
 The order screen now shows the number, the series and the access key of an authorized NF-e, and downloads its DANFE in PDF.
@@ -133,6 +143,11 @@ It now issues the NF-e of each order when it is paid. To issue only by hand, cho
 First version. It connects the store and does not issue invoices.
 
 == Changelog ==
+
+= 0.4.0 =
+* Sync the images now, in the settings tab: the main image and the gallery of the products in the catalog go to Stackin, and the images added there come to the store.
+* A setting, off at first, syncs a product by itself when its images change in the store.
+* A copy of a product no longer shares the item of the original at Stackin.
 
 = 0.2.3 =
 * An order that waits for the NCM or the CFOP of its products tells the Stackin panel which products and codes are missing, so that the panel opens only those to be edited or classified.

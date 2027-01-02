@@ -99,7 +99,7 @@ Most reviews are refused for one of the first three rules.
 | A file the merchant downloads comes through an admin address with a nonce and a capability check, never a public address | [Nonces](https://developer.wordpress.org/apis/security/nonces/), [Checking User Capabilities](https://developer.wordpress.org/plugins/security/checking-user-capabilities/) | `handle_download()` in `src/Admin/OrderInvoice.php` checks the nonce of the order and `edit_shop_orders`, fetches the DANFE with the credential of the store and sends it with `nosniff`; the credential never reaches the browser |
 | SQL with a variable goes through `$wpdb->prepare` | [Common Vulnerabilities](https://developer.wordpress.org/apis/security/common-vulnerabilities/) | `src/Connection/DatabaseLock.php`; PHPCS `PreparedSQL` |
 | Redirect with `wp_safe_redirect`, then `exit` | [Common Vulnerabilities](https://developer.wordpress.org/apis/security/common-vulnerabilities/) | `src/Admin/SettingsTab.php`, which allows only the host of Stackin besides the site |
-| No `eval`, no code from a request, no upload outside `wp_handle_upload` | [Common issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/) | `AGENTS.md`; Plugin Check |
+| No `eval`, no code from a request, no upload outside `wp_handle_upload` | [Common issues](https://developer.wordpress.org/plugins/wordpress-org/common-issues/) | `AGENTS.md`; Plugin Check. No file comes from a request: `src/Images/Media.php` saves the images of Stackin with `wp_upload_bits`, after their checksum and type are checked |
 | The directory scans each release and can hold it; a report of a vulnerability is answered and fixed at once | [Automated Security Review](https://developer.wordpress.org/plugins/wordpress-org/automated-security-review/), [Plugin Security](https://developer.wordpress.org/plugins/wordpress-org/plugin-security/) | The whole plugin was reviewed in [#22](https://github.com/stackin-io/stackin-woocommerce/issues/22). `composer audit --locked --no-dev` before each release |
 
 Rules of this project, stricter than the handbook: a credential is stored encrypted (`src/Connection/Cipher.php`) and never appears in HTML, a log, an order note or an exception.
@@ -112,15 +112,15 @@ Rules of this project, stricter than the handbook: a credential is stored encryp
 | A REST route has its own namespace with a version, such as `stackin/v1` | [Routes and Endpoints](https://developer.wordpress.org/plugins/rest-api/routes-endpoints/) | `src/Webhook/WebhookRoute.php` |
 | Every route has a `permission_callback`. `__return_true` is only for a public route: the webhook uses it and proves its origin with the signature, before anything else runs | [Routes and Endpoints](https://developer.wordpress.org/plugins/rest-api/routes-endpoints/) | `src/Webhook/WebhookRoute.php`, with `src/Webhook/Signature.php`; `tests/Webhook/WebhookTest.php` |
 | Read the request from `WP_REST_Request`, not from `$_GET` or `$_POST`; declare `args` with validation and sanitizing; answer an error with `WP_Error` and its status | [Requests](https://developer.wordpress.org/plugins/rest-api/requests/), [Routes and Endpoints](https://developer.wordpress.org/plugins/rest-api/routes-endpoints/) | `src/Webhook/WebhookRoute.php`. The signature covers the raw body, so the route checks the whole envelope by itself instead of declaring `args` |
-| A request to a server checks for `WP_Error` and for the status, has a timeout, and an answer that repeats is cached in a transient | [HTTP API](https://developer.wordpress.org/plugins/http-api/) | `src/Connection/OAuthServer.php` checks both and has a timeout; `src/Connection/Api.php` sets the timeout of the SDK |
+| A request to a server checks for `WP_Error` and for the status, has a timeout, and an answer that repeats is cached in a transient | [HTTP API](https://developer.wordpress.org/plugins/http-api/) | `src/Connection/OAuthServer.php` checks both and has a timeout; `src/Connection/Api.php` sets the timeout of the SDK; `src/Images/ImageDownload.php` also checks the host, the size, the type and the checksum |
 | A scheduled event is not scheduled twice, and is removed at the deactivation | [Scheduling WP Cron Events](https://developer.wordpress.org/plugins/cron/scheduling-wp-cron-events/) | `src/Connection/KeepAlive.php` and `src/Order/OrderReport.php` check before they schedule, and `src/Plugin.php` unschedules at the deactivation, with Action Scheduler |
 
 ## Deactivation and removal
 
 | Rule | Source | Here |
 |---|---|---|
-| Deactivating stops temporary work and deletes no setting | [Activation / Deactivation Hooks](https://developer.wordpress.org/plugins/plugin-basics/activation-deactivation-hooks/) | `src/Plugin.php` unschedules the daily sync and the jobs of the orders, and asks Stackin to take the store out of its panel; the settings stay, and the next activation lists the store again |
-| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which takes the store out of the panel, revokes the connection and deletes the seven options; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
+| Deactivating stops temporary work and deletes no setting | [Activation / Deactivation Hooks](https://developer.wordpress.org/plugins/plugin-basics/activation-deactivation-hooks/) | `src/Plugin.php` unschedules the daily sync and the jobs of the orders and of the images, and asks Stackin to take the store out of its panel; the settings stay, and the next activation lists the store again |
+| Deleting the plugin removes its options and other data, in `uninstall.php`, behind the `WP_UNINSTALL_PLUGIN` check | [Uninstall Methods](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/) | `uninstall.php` runs `src/Uninstaller.php`, which takes the store out of the panel, revokes the connection and deletes the eight options and the state of the images of the products; the transients expire within 30 minutes. A pull request that adds an option deletes it there |
 
 ## Privacy
 
@@ -164,7 +164,7 @@ Source: [How Your Readme.txt Works](https://developer.wordpress.org/plugins/word
 | Short description of at most 150 characters, without markup | `readme.txt` |
 | 1 to 5 tags | 5 tags |
 | `Tested up to` is a released version of WordPress, numbers only | 7.2, the current one |
-| `Stable tag` is the version of the header, never `trunk` | 0.2.3 in both |
+| `Stable tag` is the version of the header, never `trunk` | 0.4.0 in both |
 | Contributors are wordpress.org user names | `stackinio`, the account of the company |
 | Every sentence is true for the version it ships with | `AGENTS.md` |
 

@@ -13,6 +13,8 @@ use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Images\ImageJob;
+use Stackin\WooCommerce\Images\ImageState;
 use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
@@ -54,6 +56,9 @@ final class Uninstaller {
 		delete_option( Authorization::CLIENT_OPTION );
 		delete_option( AccountStore::OPTION );
 		delete_option( FieldRules::REQUIRE_OPTION );
+		delete_option( ImageJob::AUTOMATIC_OPTION );
+		delete_post_meta_by_key( ImageState::META );
+		delete_post_meta_by_key( ImageState::PROBLEMS_META );
 		IssueSettings::delete();
 	}
 }
