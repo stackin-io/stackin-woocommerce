@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.1 — 2027-01-02
+
+### Bug Fixes
+- **release:** set the plugin version to 0.5.1
+
 ## v0.5.0 — 2027-01-02
 
 ### Features
