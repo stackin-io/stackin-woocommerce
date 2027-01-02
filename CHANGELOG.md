@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.5.0 — 2027-01-02
+
+### Features
+- **products:** sync product edits, add new store products, draft inactive items (#104)
+- **catalog:** link a product to one item per company and environment (#103)
+
+## v0.4.0 — 2027-01-02
+
+### Features
+- **images:** sincroniza as imagens dos produtos com o catálogo nos dois sentidos (#98) (#99)
+- **privacy:** export and erase personal data with the WordPress tools (#89)
+
+## v0.3.1 — 2027-01-01
+
+### Bug Fixes
+- **release:** set the plugin version to 0.3.1 (#94)
+
+## v0.3.0 — 2027-01-01
+
+### Features
+- **admin:** show the authorized NF-e and download the DANFE on the order screen (#88)
+
+### Bug Fixes
+- **security:** mask a buyer name with accents in any letter case (#22) (#87)
+
+### Docs
+- **submission:** reflect that the plugin issues the NF-e of paid orders (#35) (#86)
+
 ## v0.2.3 — 2026-12-30
 
 ### Bug Fixes
