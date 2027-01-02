@@ -40,6 +40,7 @@ The link always serves the zip of the newest [release](https://github.com/stacki
 - The checkout of a connected store asks for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address. See [Checkout fields](#checkout-fields).
 - When an order is paid, a background job issues its NF-e. See [Issuing](#issuing).
 - Each order created or changed while the store is connected appears in the integration of the store at app.stackin.io. See [Orders in the Stackin panel](#orders-in-the-stackin-panel).
+- The images of the products in the catalog sync with Stackin, both ways. See [Images of the products](#images-of-the-products).
 - It carries the [Stackin PHP SDK](https://github.com/stackin-io/stackin-php-sdk) and Guzzle under its own namespace, so another plugin can load a different Guzzle.
 
 ## Connection
@@ -99,6 +100,27 @@ A store with few visits needs a real cron, because WordPress runs its jobs only 
 When the NF-e of an order is authorized, the order screen of WooCommerce, with either order storage, has an NF-e box with the number, the series and the access key, and a button to copy the key. The number and the series are read from the access key.
 
 **Download DANFE (PDF)** goes through an address of the admin with a nonce and the capability `edit_shop_orders`. The plugin asks Stackin for the PDF with the credential of the store, checks that it is a PDF and sends it to the browser; nothing is kept and no address of the PDF is public. The button appears only when the connected store is the one that issued the NF-e. When Stackin does not deliver the PDF, the merchant gets an error page and nothing is downloaded.
+
+## Images of the products
+
+**Sync the images now**, in the settings tab, queues every product that already has an item in the catalog of the company, twenty a minute. With **Sync automatically** ticked, a product is also queued when it is saved with other images or another main image, and when it gets its item. A file replaced in the same attachment needs the button. It is off at first. Stackin sends no notice when an image changes there, so the button brings those changes. The permissions the merchant approved to connect are enough.
+
+| | In the store | At Stackin |
+|---|---|---|
+| New image in the store | | Stackin downloads it from its public address and adds it to the item |
+| New image at Stackin | Saved in the media library and put in the product | |
+| Image of the store removed from the product, or with another file | | Removed, and the new file is sent |
+| Image of Stackin removed from the product | Does not come back | Stays |
+| Image of the store removed at Stackin | Stays, and is not sent again | |
+| Image of Stackin removed there | Leaves the product; the file stays in the media library | |
+| Another main image | Follows the choice made at Stackin | Follows the choice made in the store, which wins when both changed |
+
+- The product keeps which attachment is which image, and each image sent has the reference `{store}:{attachment}:{file}`. A repeated sync, or one whose answer was lost, adds nothing again. The same file on both sides is one image.
+- A product screen that was open before a sync saves the images it had: those that arrived meanwhile leave the product, as if they were removed by hand.
+- The plugin never deletes a file of the store, and at Stackin it removes only images with a reference of this store. An item that belongs to another product or store is not touched, also after the plugin was deleted and installed again.
+- An item takes 10 images, in JPEG, PNG or WebP. In a full item, a replaced image leaves before the new one is sent, and one that the plugin knows Stackin does not take removes nothing. An image over the limits goes in the largest copy of WordPress that fits. The tab lists the products whose images were not synced, with the reason, up to 20 at a time.
+- An image of Stackin is downloaded with `wp_safe_remote_get`, only over HTTPS from a host with public IPv4 addresses, without following a redirect, up to 5 MB, and is accepted only with the SHA-256 that the API gave and as a JPEG, PNG or WebP. Its address is signed and expires, and is never stored or logged.
+- When Stackin does not answer, the product is tried again up to four times, over about 75 minutes.
 
 ## Orders in the Stackin panel
 
@@ -162,6 +184,7 @@ The plugin does not cover:
 - Companies outside the Simples Nacional, DIFAL, and sales to resellers.
 - Return invoices. A partial refund does not cancel the NF-e.
 - A fiscal classification for each product variation. A variation uses its parent product's.
+- The images of variations, and the order of the gallery.
 - Several stores in one WordPress multisite.
 
 ## Layout

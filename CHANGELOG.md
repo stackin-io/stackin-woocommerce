@@ -65,6 +65,14 @@ One section per release, in the format of [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
+### Added
+
+- The main image and the gallery of the products in the catalog sync with their items at Stackin, both ways: with a button in the settings tab, and automatically when the images of a product change in the store or it enters the catalog, if the merchant chooses it. What was not synced appears in the tab with the reason.
+
+### Fixed
+
+- A copy of a product no longer shares the item of the original at Stackin.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

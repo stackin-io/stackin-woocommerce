@@ -25,6 +25,10 @@ use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\DatabaseLock;
 use Stackin\WooCommerce\Connection\KeepAlive;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Images\ImageDownload;
+use Stackin\WooCommerce\Images\ImageJob;
+use Stackin\WooCommerce\Images\ImageSync;
+use Stackin\WooCommerce\Images\Media;
 use Stackin\WooCommerce\Invoice\Catalog;
 use Stackin\WooCommerce\Invoice\InvoiceJob;
 use Stackin\WooCommerce\Invoice\Issuer;
@@ -122,6 +126,7 @@ final class Plugin {
 		OrderReport::unschedule();
 		InvoiceJob::unschedule();
 		SecondLook::unschedule();
+		ImageJob::unschedule();
 
 		if ( array() === $this->requirements()->unmet() ) {
 			require_once $this->libraries();
@@ -168,6 +173,7 @@ final class Plugin {
 		$report->register();
 		$invoices->register();
 		( new SecondLook( $store, $invoices ) )->register();
+		( new ImageJob( $store, $accounts, new ImageSync( $api, new Media( new ImageDownload() ) ) ) )->register();
 		( new OrderActions( $invoices ) )->register();
 		( new OrderInvoice( $store, $api ) )->register();
 		( new BlockCheckout( new FieldRules( $store ) ) )->register();

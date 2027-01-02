@@ -11,6 +11,7 @@ namespace Stackin\WooCommerce\Invoice;
 
 use Stackin\WooCommerce\Connection\Api;
 use Stackin\WooCommerce\Connection\Connection;
+use Stackin\WooCommerce\Images\ImageJob;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ApiError;
 use Stackin\WooCommerce\Vendor\Stackin\Errors\ItemAlreadyExistsError;
 use Stackin\WooCommerce\Vendor\Stackin\Items;
@@ -66,9 +67,7 @@ final class Catalog {
 	 * @param Connection $connection Connection in force.
 	 */
 	private function item( WC_Product $product, string $account_id, Connection $connection ): CatalogItem {
-		$scope = "{$connection->company_id}:{$connection->environment}";
-		$kept  = $product->get_meta( self::META );
-		$known = is_array( $kept ) && ( $kept['scope'] ?? '' ) === $scope ? $this->get( (string) ( $kept['id'] ?? '' ) ) : null;
+		$known = $this->get( self::known_id( $product, $connection ) );
 
 		if ( null !== $known ) {
 			return $known;
@@ -80,13 +79,35 @@ final class Catalog {
 		$product->update_meta_data(
 			self::META,
 			array(
-				'scope' => $scope,
+				'scope' => self::scope( $connection ),
 				'id'    => $item->id,
 			)
 		);
 		$product->save_meta_data();
+		ImageJob::product_linked( $product->get_id() );
 
 		return $item;
+	}
+
+	/**
+	 * Id of the item that a product already has in the company and the environment of the connection, or empty.
+	 *
+	 * @param WC_Product $product    Product.
+	 * @param Connection $connection Connection in force.
+	 */
+	public static function known_id( WC_Product $product, Connection $connection ): string {
+		$kept = $product->get_meta( self::META );
+
+		return is_array( $kept ) && ( $kept['scope'] ?? '' ) === self::scope( $connection ) ? (string) ( $kept['id'] ?? '' ) : '';
+	}
+
+	/**
+	 * Company and environment an item belongs to.
+	 *
+	 * @param Connection $connection Connection in force.
+	 */
+	public static function scope( Connection $connection ): string {
+		return "{$connection->company_id}:{$connection->environment}";
 	}
 
 	/**

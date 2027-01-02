@@ -13,6 +13,7 @@ use Stackin\WooCommerce\Checkout\FieldRules;
 use Stackin\WooCommerce\Connection\Authorization;
 use Stackin\WooCommerce\Connection\ConnectionStore;
 use Stackin\WooCommerce\Connection\OAuthServer;
+use Stackin\WooCommerce\Images\ImageJob;
 use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Tests\Support\ConnectionKit;
@@ -38,6 +39,7 @@ final class UninstallerTest extends WP_UnitTestCase {
 		update_option( IssueSettings::TRIGGER_OPTION, IssueSettings::MANUAL );
 		update_option( IssueSettings::ADDRESS_OPTION, 'shipping' );
 		update_option( IssueSettings::SERIES_OPTION, '2' );
+		update_option( ImageJob::AUTOMATIC_OPTION, 'yes' );
 
 		( new Uninstaller( new OAuthServer(), $kit->store, $kit->panel ) )->run();
 
@@ -49,6 +51,7 @@ final class UninstallerTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( IssueSettings::TRIGGER_OPTION ) );
 		$this->assertFalse( get_option( IssueSettings::ADDRESS_OPTION ) );
 		$this->assertFalse( get_option( IssueSettings::SERIES_OPTION ) );
+		$this->assertFalse( get_option( ImageJob::AUTOMATIC_OPTION ) );
 		$this->assertSame( 0, $kit->stackin->pending() );
 	}
 
