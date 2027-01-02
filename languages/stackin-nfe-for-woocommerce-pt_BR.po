@@ -2,9 +2,9 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Stackin NF-e for WooCommerce 0.2.1\n"
+"Project-Id-Version: Stackin NF-e for WooCommerce 0.4.0\n"
 "Report-Msgid-Bugs-To: https://github.com/stackin-io/stackin-woocommerce/issues\n"
-"PO-Revision-Date: 2026-12-29 22:00-0300\n"
+"PO-Revision-Date: 2027-01-01 22:00-0300\n"
 "Last-Translator: Stackin <support@stackin.io>\n"
 "Language: pt_BR\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -15,32 +15,37 @@ msgstr ""
 "X-Domain: stackin-nfe-for-woocommerce\n"
 
 #. Plugin Name of the plugin
-#: stackin-nfe-for-woocommerce.php
+#: stackin-nfe-for-woocommerce.php:3
 msgid "Stackin NF-e for WooCommerce"
 msgstr "Stackin NF-e for WooCommerce"
 
 #. Plugin URI of the plugin
-#: stackin-nfe-for-woocommerce.php
+#: stackin-nfe-for-woocommerce.php:4
 msgid "https://github.com/stackin-io/stackin-woocommerce"
 msgstr "https://github.com/stackin-io/stackin-woocommerce"
 
 #. Description of the plugin
-#: stackin-nfe-for-woocommerce.php
+#: stackin-nfe-for-woocommerce.php:5
 msgid "Issues the NF-e of paid WooCommerce orders through Stackin."
 msgstr "Emite a NF-e dos pedidos pagos do WooCommerce pela Stackin."
 
+#. Author of the plugin
+#: stackin-nfe-for-woocommerce.php:10 src/Admin/SettingsTab.php:108
+msgid "Stackin"
+msgstr "Stackin"
+
 #. Author URI of the plugin
-#: stackin-nfe-for-woocommerce.php
+#: stackin-nfe-for-woocommerce.php:11
 msgid "https://stackin.io"
 msgstr "https://stackin.io"
-
-#: src/Admin/OrderActions.php:63 src/Admin/OrderActions.php:95
-msgid "Issue NF-e now"
-msgstr "Emitir NF-e agora"
 
 #: src/Admin/OrderActions.php:63
 msgid "Try the NF-e again"
 msgstr "Tentar a NF-e novamente"
+
+#: src/Admin/OrderActions.php:63 src/Admin/OrderActions.php:95
+msgid "Issue NF-e now"
+msgstr "Emitir NF-e agora"
 
 #: src/Admin/OrderActions.php:80
 msgid "NF-e: asked for. The result comes in a new note."
@@ -54,7 +59,6 @@ msgstr "NF-e: não solicitada. A loja não está conectada, ou este pedido não 
 msgid "None of these orders can have an NF-e now."
 msgstr "Nenhum destes pedidos pode ter uma NF-e agora."
 
-#. translators: %s: number of orders.
 #: src/Admin/OrderActions.php:142
 #, php-format
 msgid "The NF-e of %s order was asked for. The result comes in the notes of the order."
@@ -62,357 +66,432 @@ msgid_plural "The NF-e of %s orders was asked for. The results come in the notes
 msgstr[0] "A NF-e de %s pedido foi solicitada. O resultado vem nas notas do pedido."
 msgstr[1] "As NF-e de %s pedidos foram solicitadas. Os resultados vêm nas notas de cada pedido."
 
-#. Author of the plugin
-#: stackin-nfe-for-woocommerce.php src/Admin/SettingsTab.php:97
-msgid "Stackin"
-msgstr "Stackin"
-
-#: src/Admin/SettingsTab.php:224
-msgid "Connection to Stackin"
-msgstr "Conexão com a Stackin"
-
-#: src/Admin/SettingsTab.php:283
-msgid "This store is not connected to Stackin any more."
-msgstr "Esta loja não está mais conectada à Stackin."
-
-#: src/Admin/SettingsTab.php:285
-msgid "Connect again"
-msgstr "Conectar novamente"
-
-#: src/Admin/SettingsTab.php:306
-msgid "NF-e of the orders"
-msgstr "NF-e dos pedidos"
-
-#: src/Admin/SettingsTab.php:307
-msgid "WordPress works in the background only when someone visits the site. If the store has few visits, set DISABLE_WP_CRON to true in wp-config.php and have the server call wp-cron.php every minute, so that the NF-e does not wait."
-msgstr "O WordPress só trabalha em segundo plano quando alguém visita o site. Se a loja tem poucas visitas, defina DISABLE_WP_CRON como true no wp-config.php e faça o servidor chamar o wp-cron.php a cada minuto, para que a NF-e não fique esperando."
-
-#: src/Admin/SettingsTab.php:312
-msgid "Issue the NF-e"
-msgstr "Emitir a NF-e"
-
-#: src/Admin/SettingsTab.php:315
-msgid "When the order is paid"
-msgstr "Quando o pedido for pago"
-
-#: src/Admin/SettingsTab.php:316
-msgid "Only when I choose Issue NF-e now in the order"
-msgstr "Somente quando eu escolher Emitir NF-e agora no pedido"
-
-#: src/Admin/SettingsTab.php:322
-msgid "Address of the buyer in the NF-e"
-msgstr "Endereço do comprador na NF-e"
-
-#: src/Admin/SettingsTab.php:323
-msgid "An order with a single address uses that one."
-msgstr "Um pedido com um único endereço usa esse endereço."
-
-#: src/Admin/SettingsTab.php:326
-msgid "Billing address"
-msgstr "Endereço de cobrança"
-
-#: src/Admin/SettingsTab.php:327
-msgid "Shipping address"
-msgstr "Endereço de entrega"
-
-#: src/Admin/SettingsTab.php:333
-msgid "Series"
-msgstr "Série"
-
-#: src/Admin/SettingsTab.php:334
-msgid "Up to three digits. Leave it empty for the series set at Stackin."
-msgstr "Até três dígitos. Deixe em branco para usar a série definida na Stackin."
-
-#: src/Admin/SettingsTab.php:356
-msgid "Brazilian Market on WooCommerce is active. It keeps its own fields in the classic checkout, and this plugin adds its fields only to the block checkout."
-msgstr "O Brazilian Market on WooCommerce está ativo. Ele mantém os próprios campos no checkout clássico, e este plugin adiciona os seus campos somente ao checkout em blocos."
-
-#: src/Admin/SettingsTab.php:357
-msgid "The checkout asks the buyer for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address."
-msgstr "O checkout pede ao comprador o CPF ou CNPJ, a Inscrição Estadual, e o número e o bairro do endereço."
-
-#: src/Admin/SettingsTab.php:363
-msgid "Checkout"
-msgstr "Checkout"
-
-#: src/Admin/SettingsTab.php:369 src/Checkout/BlockCheckout.php:120
-#: src/Checkout/ClassicCheckout.php:68
-msgid "CPF or CNPJ"
-msgstr "CPF ou CNPJ"
-
-#: src/Admin/SettingsTab.php:370
-msgid "Require a CPF or CNPJ from a buyer whose billing address is in Brazil"
-msgstr "Exigir CPF ou CNPJ de um comprador cujo endereço de cobrança é no Brasil"
-
-#: src/Admin/SettingsTab.php:388
-msgid "Stackin refused the saved connection: it was revoked or it expired. Connect again."
-msgstr "A Stackin recusou a conexão salva: ela foi revogada ou expirou. Conecte novamente."
-
-#: src/Admin/SettingsTab.php:389
-msgid "The saved connection cannot be read, because the security keys of wp-config.php changed. Connect again."
-msgstr "A conexão salva não pode ser lida, porque as chaves de segurança do wp-config.php mudaram. Conecte novamente."
-
-#: src/Admin/SettingsTab.php:390
-msgid "The saved connection does not belong to the STACKIN_API_KEY of wp-config.php. Connect again to use this key."
-msgstr "A conexão salva não pertence à STACKIN_API_KEY do wp-config.php. Conecte novamente para usar esta chave."
-
-#: src/Admin/SettingsTab.php:391
-msgid "The address of this site is not the one that connected to Stackin, so the plugin sends nothing."
-msgstr "O endereço deste site não é o que se conectou à Stackin, então o plugin não envia nada."
-
-#: src/Admin/SettingsTab.php:400
-msgid "If this is the same store and only its address changed, keep the connection. If this is a copy, such as a staging site, connect it separately: the original store stays connected."
-msgstr "Se esta é a mesma loja e só o endereço mudou, mantenha a conexão. Se é uma cópia, como um site de testes, conecte-a separadamente: a loja original continua conectada."
-
-#: src/Admin/SettingsTab.php:401
-msgid "It is the same store"
-msgstr "É a mesma loja"
-
-#: src/Admin/SettingsTab.php:405
-msgid "wp-config.php defines STACKIN_API_KEY. The store connects to the company and the environment of that key."
-msgstr "O wp-config.php define a STACKIN_API_KEY. A loja se conecta à empresa e ao ambiente dessa chave."
-
-#: src/Admin/SettingsTab.php:406
-msgid "Connect with the API key"
-msgstr "Conectar com a chave de API"
-
-#: src/Admin/SettingsTab.php:408
-msgid "You approve the connection on a Stackin page, where you choose one company and the environment. The plugin sends nothing to Stackin before you click."
-msgstr "Você aprova a conexão em uma página da Stackin, onde escolhe uma empresa e o ambiente. O plugin não envia nada à Stackin antes do seu clique."
-
-#: src/Admin/SettingsTab.php:409
-msgid "Connect with Stackin"
-msgstr "Conectar com a Stackin"
-
-#: src/Admin/SettingsTab.php:415
-msgid "Stackin terms of use"
-msgstr "Termos de uso da Stackin"
-
-#: src/Admin/SettingsTab.php:417
-msgid "Stackin privacy policy"
-msgstr "Política de privacidade da Stackin"
-
-#: src/Admin/SettingsTab.php:430
-msgid "Company"
-msgstr "Empresa"
-
-#: src/Admin/SettingsTab.php:431
-msgid "CNPJ"
-msgstr "CNPJ"
-
-#: src/Admin/SettingsTab.php:432
-msgid "Environment"
-msgstr "Ambiente"
-
-#: src/Admin/SettingsTab.php:433
-msgid "Production"
-msgstr "Produção"
-
-#: src/Admin/SettingsTab.php:434
-msgid "Homologation (tests, no fiscal value)"
-msgstr "Homologação (testes, sem valor fiscal)"
-
-#: src/Admin/SettingsTab.php:435
-msgid "Credential"
-msgstr "Credencial"
-
-#: src/Admin/SettingsTab.php:436
-msgid "STACKIN_API_KEY of wp-config.php"
-msgstr "STACKIN_API_KEY do wp-config.php"
-
-#: src/Admin/SettingsTab.php:437
-msgid "Approved on Stackin"
-msgstr "Aprovada na Stackin"
-
-#: src/Admin/SettingsTab.php:446
+#: src/Admin/OrderInvoice.php:73 src/Admin/SettingsTab.php:506
 msgid "NF-e"
 msgstr "NF-e"
 
-#. translators: %s: error message.
+#: src/Admin/OrderInvoice.php:103
+msgid "Number:"
+msgstr "Número:"
+
+#: src/Admin/OrderInvoice.php:105
+msgid "Series:"
+msgstr "Série:"
+
+#: src/Admin/OrderInvoice.php:111
+msgid "Access key"
+msgstr "Chave de acesso"
+
+#: src/Admin/OrderInvoice.php:113
+msgid "Copy the access key"
+msgstr "Copiar a chave de acesso"
+
+#: src/Admin/OrderInvoice.php:120
+msgid "Download DANFE (PDF)"
+msgstr "Baixar o DANFE (PDF)"
+
+#: src/Admin/OrderInvoice.php:136
+msgid "You are not allowed to download this DANFE."
+msgstr "Você não tem permissão para baixar este DANFE."
+
+#: src/Admin/OrderInvoice.php:143
+msgid "This order has no authorized NF-e to download."
+msgstr "Este pedido não tem NF-e autorizada para baixar."
+
+#: src/Admin/OrderInvoice.php:149
+msgid "Stackin could not deliver the DANFE now. Try again in a moment."
+msgstr "A Stackin não conseguiu entregar o DANFE agora. Tente de novo em instantes."
+
+#: src/Admin/SettingsTab.php:254
+msgid "Connection to Stackin"
+msgstr "Conexão com a Stackin"
+
+#: src/Admin/SettingsTab.php:316
+msgid "This store is not connected to Stackin any more."
+msgstr "Esta loja não está mais conectada à Stackin."
+
+#: src/Admin/SettingsTab.php:318
+msgid "Connect again"
+msgstr "Conectar novamente"
+
+#: src/Admin/SettingsTab.php:339
+msgid "NF-e of the orders"
+msgstr "NF-e dos pedidos"
+
+#: src/Admin/SettingsTab.php:340
+msgid "WordPress works in the background only when someone visits the site. If the store has few visits, set DISABLE_WP_CRON to true in wp-config.php and have the server call wp-cron.php every minute, so that the NF-e does not wait."
+msgstr "O WordPress só trabalha em segundo plano quando alguém visita o site. Se a loja tem poucas visitas, defina DISABLE_WP_CRON como true no wp-config.php e faça o servidor chamar o wp-cron.php a cada minuto, para que a NF-e não fique esperando."
+
+#: src/Admin/SettingsTab.php:345
+msgid "Issue the NF-e"
+msgstr "Emitir a NF-e"
+
+#: src/Admin/SettingsTab.php:348
+msgid "When the order is paid"
+msgstr "Quando o pedido for pago"
+
+#: src/Admin/SettingsTab.php:349
+msgid "Only when I choose Issue NF-e now in the order"
+msgstr "Somente quando eu escolher Emitir NF-e agora no pedido"
+
+#: src/Admin/SettingsTab.php:355
+msgid "Address of the buyer in the NF-e"
+msgstr "Endereço do comprador na NF-e"
+
+#: src/Admin/SettingsTab.php:356
+msgid "An order with a single address uses that one."
+msgstr "Um pedido com um único endereço usa esse endereço."
+
+#: src/Admin/SettingsTab.php:359
+msgid "Billing address"
+msgstr "Endereço de cobrança"
+
+#: src/Admin/SettingsTab.php:360
+msgid "Shipping address"
+msgstr "Endereço de entrega"
+
+#: src/Admin/SettingsTab.php:366
+msgid "Series"
+msgstr "Série"
+
+#: src/Admin/SettingsTab.php:367
+msgid "Up to three digits. Leave it empty for the series set at Stackin."
+msgstr "Até três dígitos. Deixe em branco para usar a série definida na Stackin."
+
+#: src/Admin/SettingsTab.php:392
+msgid "Images of the products"
+msgstr "Imagens dos produtos"
+
+#: src/Admin/SettingsTab.php:393
+msgid "A sync takes the main image and the gallery of each product to its item in the catalog of Stackin, and brings the images added at Stackin to the store. It covers the products that are already in the catalog: a product enters it when it is first sold. An image you remove where it was added leaves the other side too, and the plugin never deletes a file of your media library."
+msgstr "A sincronização leva a imagem principal e a galeria de cada produto para o item dele no catálogo da Stackin, e traz para a loja as imagens adicionadas na Stackin. Vale para os produtos que já estão no catálogo: um produto entra nele na primeira venda. Uma imagem que você remove onde ela foi adicionada sai também do outro lado, e o plugin nunca apaga um arquivo da sua biblioteca de mídia."
+
+#: src/Admin/SettingsTab.php:398
+msgid "Sync automatically"
+msgstr "Sincronizar automaticamente"
+
+#: src/Admin/SettingsTab.php:399
+msgid "Sync a product when it is saved with other images or another main image, and when it enters the catalog"
+msgstr "Sincronizar um produto quando ele é salvo com outras imagens ou outra imagem principal, e quando ele entra no catálogo"
+
+#: src/Admin/SettingsTab.php:416
+msgid "Brazilian Market on WooCommerce is active. It keeps its own fields in the classic checkout, and this plugin adds its fields only to the block checkout."
+msgstr "O Brazilian Market on WooCommerce está ativo. Ele mantém os próprios campos no checkout clássico, e este plugin adiciona os seus campos somente ao checkout em blocos."
+
+#: src/Admin/SettingsTab.php:417
+msgid "The checkout asks the buyer for the CPF or CNPJ, the state registration, and the number and the neighborhood of the address."
+msgstr "O checkout pede ao comprador o CPF ou CNPJ, a Inscrição Estadual, e o número e o bairro do endereço."
+
+#: src/Admin/SettingsTab.php:423
+msgid "Checkout"
+msgstr "Checkout"
+
+#: src/Admin/SettingsTab.php:429 src/Checkout/BlockCheckout.php:120
+#: src/Checkout/ClassicCheckout.php:68 src/Privacy/PersonalData.php:329
+msgid "CPF or CNPJ"
+msgstr "CPF ou CNPJ"
+
+#: src/Admin/SettingsTab.php:430
+msgid "Require a CPF or CNPJ from a buyer whose billing address is in Brazil"
+msgstr "Exigir CPF ou CNPJ de um comprador cujo endereço de cobrança é no Brasil"
+
+#: src/Admin/SettingsTab.php:448
+msgid "Stackin refused the saved connection: it was revoked or it expired. Connect again."
+msgstr "A Stackin recusou a conexão salva: ela foi revogada ou expirou. Conecte novamente."
+
+#: src/Admin/SettingsTab.php:449
+msgid "The saved connection cannot be read, because the security keys of wp-config.php changed. Connect again."
+msgstr "A conexão salva não pode ser lida, porque as chaves de segurança do wp-config.php mudaram. Conecte novamente."
+
+#: src/Admin/SettingsTab.php:450
+msgid "The saved connection does not belong to the STACKIN_API_KEY of wp-config.php. Connect again to use this key."
+msgstr "A conexão salva não pertence à STACKIN_API_KEY do wp-config.php. Conecte novamente para usar esta chave."
+
 #: src/Admin/SettingsTab.php:451
+msgid "The address of this site is not the one that connected to Stackin, so the plugin sends nothing."
+msgstr "O endereço deste site não é o que se conectou à Stackin, então o plugin não envia nada."
+
+#: src/Admin/SettingsTab.php:460
+msgid "If this is the same store and only its address changed, keep the connection. If this is a copy, such as a staging site, connect it separately: the original store stays connected."
+msgstr "Se esta é a mesma loja e só o endereço mudou, mantenha a conexão. Se é uma cópia, como um site de testes, conecte-a separadamente: a loja original continua conectada."
+
+#: src/Admin/SettingsTab.php:461
+msgid "It is the same store"
+msgstr "É a mesma loja"
+
+#: src/Admin/SettingsTab.php:465
+msgid "wp-config.php defines STACKIN_API_KEY. The store connects to the company and the environment of that key."
+msgstr "O wp-config.php define a STACKIN_API_KEY. A loja se conecta à empresa e ao ambiente dessa chave."
+
+#: src/Admin/SettingsTab.php:466
+msgid "Connect with the API key"
+msgstr "Conectar com a chave de API"
+
+#: src/Admin/SettingsTab.php:468
+msgid "You approve the connection on a Stackin page, where you choose one company and the environment. The plugin sends nothing to Stackin before you click."
+msgstr "Você aprova a conexão em uma página da Stackin, onde escolhe uma empresa e o ambiente. O plugin não envia nada à Stackin antes do seu clique."
+
+#: src/Admin/SettingsTab.php:469
+msgid "Connect with Stackin"
+msgstr "Conectar com a Stackin"
+
+#: src/Admin/SettingsTab.php:475
+msgid "Stackin terms of use"
+msgstr "Termos de uso da Stackin"
+
+#: src/Admin/SettingsTab.php:477
+msgid "Stackin privacy policy"
+msgstr "Política de privacidade da Stackin"
+
+#: src/Admin/SettingsTab.php:490
+msgid "Company"
+msgstr "Empresa"
+
+#: src/Admin/SettingsTab.php:491
+msgid "CNPJ"
+msgstr "CNPJ"
+
+#: src/Admin/SettingsTab.php:492
+msgid "Environment"
+msgstr "Ambiente"
+
+#: src/Admin/SettingsTab.php:493
+msgid "Production"
+msgstr "Produção"
+
+#: src/Admin/SettingsTab.php:494
+msgid "Homologation (tests, no fiscal value)"
+msgstr "Homologação (testes, sem valor fiscal)"
+
+#: src/Admin/SettingsTab.php:495
+msgid "Credential"
+msgstr "Credencial"
+
+#: src/Admin/SettingsTab.php:496
+msgid "STACKIN_API_KEY of wp-config.php"
+msgstr "STACKIN_API_KEY do wp-config.php"
+
+#: src/Admin/SettingsTab.php:497
+msgid "Approved on Stackin"
+msgstr "Aprovada na Stackin"
+
+#. translators: %s: error message.
+#: src/Admin/SettingsTab.php:511
 #, php-format
 msgid "Stackin did not say whether the company is ready: %s"
 msgstr "A Stackin não informou se a empresa está pronta: %s"
 
-#: src/Admin/SettingsTab.php:458
+#: src/Admin/SettingsTab.php:518
 msgid "Stackin panel"
 msgstr "Painel da Stackin"
 
-#: src/Admin/SettingsTab.php:462
+#: src/Admin/SettingsTab.php:522
 msgid "Disconnect"
 msgstr "Desconectar"
 
-#: src/Admin/SettingsTab.php:473
+#: src/Admin/SettingsTab.php:531
+msgid "Stackin does not tell the store when an image changes there. To bring it, use this button."
+msgstr "A Stackin não avisa a loja quando uma imagem muda lá. Para trazê-la, use este botão."
+
+#: src/Admin/SettingsTab.php:532
+msgid "Sync the images now"
+msgstr "Sincronizar as imagens agora"
+
+#: src/Admin/SettingsTab.php:544
+msgid "Images that were not synced:"
+msgstr "Imagens que não foram sincronizadas:"
+
+#: src/Admin/SettingsTab.php:562
+msgid "More products have images that were not synced. They appear here as the ones above are solved."
+msgstr "Há mais produtos com imagens que não foram sincronizadas. Eles aparecem aqui conforme os de cima são resolvidos."
+
+#: src/Admin/SettingsTab.php:574
 msgid "The store is listed in the integrations of the company."
 msgstr "A loja está listada nas integrações da empresa."
 
-#: src/Admin/SettingsTab.php:474
+#: src/Admin/SettingsTab.php:575
 msgid "Open in the Stackin panel"
 msgstr "Abrir no painel da Stackin"
 
-#: src/Admin/SettingsTab.php:476
+#: src/Admin/SettingsTab.php:577
 msgid "The store is not in the integrations of the company yet."
 msgstr "A loja ainda não está nas integrações da empresa."
 
-#: src/Admin/SettingsTab.php:484
+#: src/Admin/SettingsTab.php:585
 msgid "Try again"
 msgstr "Tentar novamente"
 
-#: src/Admin/SettingsTab.php:496
+#: src/Admin/SettingsTab.php:597
 msgid "This store is connected to another Stackin company. Connect to that company again, use Disconnect here, and then connect to the new one."
 msgstr "Esta loja está conectada a outra empresa da Stackin. Conecte-se novamente a essa empresa, use Desconectar aqui e depois conecte à nova."
 
-#: src/Admin/SettingsTab.php:497
+#: src/Admin/SettingsTab.php:598
 msgid "This store was listed by another connected app of the company. Disconnect that app at Stackin first."
 msgstr "Esta loja foi listada por outro aplicativo conectado da empresa. Desconecte esse aplicativo na Stackin primeiro."
 
-#: src/Admin/SettingsTab.php:498
+#: src/Admin/SettingsTab.php:599
 msgid "Stackin did not answer when the store was being listed."
 msgstr "A Stackin não respondeu quando a loja estava sendo listada."
 
-#: src/Admin/SettingsTab.php:499
+#: src/Admin/SettingsTab.php:600
 msgid "Stackin refused to list the store."
 msgstr "A Stackin recusou listar a loja."
 
-#: src/Admin/SettingsTab.php:511
+#: src/Admin/SettingsTab.php:612
 msgid "Stackin cannot send notices to this site: it needs a public address with HTTPS."
 msgstr "A Stackin não pode enviar avisos a este site: ele precisa de um endereço público com HTTPS."
 
-#: src/Admin/SettingsTab.php:512
+#: src/Admin/SettingsTab.php:613
 msgid "Stackin did not answer when the address for its notices was being registered."
 msgstr "A Stackin não respondeu quando o endereço para seus avisos estava sendo registrado."
 
-#: src/Admin/SettingsTab.php:513
+#: src/Admin/SettingsTab.php:614
 msgid "Stackin refused the address for its notices."
 msgstr "A Stackin recusou o endereço para seus avisos."
 
-#: src/Admin/SettingsTab.php:528
+#: src/Admin/SettingsTab.php:629
 msgid "The company is ready to issue NF-e."
 msgstr "A empresa está pronta para emitir NF-e."
 
-#: src/Admin/SettingsTab.php:530
+#: src/Admin/SettingsTab.php:631
 msgid "The company cannot issue NF-e yet. Missing at Stackin:"
 msgstr "A empresa ainda não pode emitir NF-e. Falta na Stackin:"
 
-#: src/Admin/SettingsTab.php:542
+#: src/Admin/SettingsTab.php:643
 msgid "Fix it at Stackin"
 msgstr "Resolver na Stackin"
 
 #. translators: %s: date.
-#: src/Admin/SettingsTab.php:555
+#: src/Admin/SettingsTab.php:656
 #, php-format
 msgid "Certificate valid until %s."
 msgstr "Certificado válido até %s."
 
-#: src/Admin/SettingsTab.php:565
+#: src/Admin/SettingsTab.php:666
 msgid "The tax regime of the company is not set at Stackin. This plugin supports only the Simples Nacional and the MEI."
 msgstr "O regime tributário da empresa não está definido na Stackin. Este plugin atende somente o Simples Nacional e o MEI."
 
-#: src/Admin/SettingsTab.php:569
+#: src/Admin/SettingsTab.php:670
 msgid "This plugin does not support the tax regime of this company: only the Simples Nacional and the MEI are supported."
 msgstr "Este plugin não atende o regime tributário desta empresa: somente o Simples Nacional e o MEI são atendidos."
 
-#: src/Admin/SettingsTab.php:583
+#: src/Admin/SettingsTab.php:684
 msgid "digital certificate"
 msgstr "certificado digital"
 
-#: src/Admin/SettingsTab.php:584
+#: src/Admin/SettingsTab.php:685
 msgid "digital certificate: it has expired"
 msgstr "certificado digital: venceu"
 
-#: src/Admin/SettingsTab.php:585
+#: src/Admin/SettingsTab.php:686
 msgid "digital certificate: it cannot be read"
 msgstr "certificado digital: não pode ser lido"
 
-#: src/Admin/SettingsTab.php:586
+#: src/Admin/SettingsTab.php:687
 msgid "company address"
 msgstr "endereço da empresa"
 
-#: src/Admin/SettingsTab.php:587
+#: src/Admin/SettingsTab.php:688
 msgid "state registration (IE)"
 msgstr "Inscrição Estadual (IE)"
 
-#: src/Admin/SettingsTab.php:588
+#: src/Admin/SettingsTab.php:689
 msgid "a plan that allows production"
 msgstr "um plano que permita produção"
 
-#: src/Admin/SettingsTab.php:640
+#: src/Admin/SettingsTab.php:741
 msgid "The store is connected to Stackin."
 msgstr "A loja está conectada à Stackin."
 
-#: src/Admin/SettingsTab.php:641
+#: src/Admin/SettingsTab.php:742
 msgid "The store is disconnected from Stackin."
 msgstr "A loja foi desconectada da Stackin."
 
-#: src/Admin/SettingsTab.php:642
+#: src/Admin/SettingsTab.php:743
 msgid "The store is registered in the Stackin panel."
 msgstr "A loja está registrada no painel da Stackin."
 
-#: src/Admin/SettingsTab.php:643
+#: src/Admin/SettingsTab.php:744
 msgid "The registration in the Stackin panel failed again. The reason is below."
 msgstr "O registro no painel da Stackin falhou de novo. O motivo está abaixo."
 
-#: src/Admin/SettingsTab.php:644
+#: src/Admin/SettingsTab.php:745
 msgid "The store is disconnected, but Stackin did not confirm that it ended the access. Remove this store from the connected apps at app.stackin.io."
 msgstr "A loja foi desconectada, mas a Stackin não confirmou que encerrou o acesso. Remova esta loja dos aplicativos conectados em app.stackin.io."
 
-#: src/Admin/SettingsTab.php:645
+#: src/Admin/SettingsTab.php:746
 msgid "The store is already being registered in the Stackin panel. Reload this page in a minute."
 msgstr "A loja já está sendo registrada no painel da Stackin. Recarregue esta página em um minuto."
 
-#: src/Admin/SettingsTab.php:646
+#: src/Admin/SettingsTab.php:747
 msgid "The store is disconnected, but Stackin did not confirm that it left the integrations of the company. To remove it, connect to the same company again and then disconnect."
 msgstr "A loja foi desconectada, mas a Stackin não confirmou que ela saiu das integrações da empresa. Para removê-la, conecte-se à mesma empresa novamente e depois desconecte."
 
-#: src/Admin/SettingsTab.php:647
+#: src/Admin/SettingsTab.php:748
+msgid "The images are being synced in the background. What fails appears below."
+msgstr "As imagens estão sendo sincronizadas em segundo plano. O que falhar aparece abaixo."
+
+#: src/Admin/SettingsTab.php:749
+msgid "The images are already waiting to be synced."
+msgstr "As imagens já estão na fila para sincronizar."
+
+#: src/Admin/SettingsTab.php:750
+msgid "No product is in the catalog of this company and environment yet. A product enters it when it is first sold."
+msgstr "Nenhum produto está no catálogo desta empresa e deste ambiente ainda. Um produto entra nele na primeira venda."
+
+#: src/Admin/SettingsTab.php:751
+msgid "The store is not connected to Stackin."
+msgstr "A loja não está conectada à Stackin."
+
+#: src/Admin/SettingsTab.php:752
 msgid "The store is not in the integrations of the company any more. List it again below."
 msgstr "A loja não está mais nas integrações da empresa. Liste-a novamente abaixo."
 
-#: src/Admin/SettingsTab.php:648
+#: src/Admin/SettingsTab.php:753
 msgid "Stackin refused to open this store in the panel."
 msgstr "A Stackin recusou abrir esta loja no painel."
 
-#: src/Admin/SettingsTab.php:649
+#: src/Admin/SettingsTab.php:754
 msgid "The database of the store did not save the change. Try again."
 msgstr "O banco de dados da loja não salvou a alteração. Tente novamente."
 
-#: src/Admin/SettingsTab.php:650
+#: src/Admin/SettingsTab.php:755
 msgid "The connection was not approved on Stackin."
 msgstr "A conexão não foi aprovada na Stackin."
 
-#: src/Admin/SettingsTab.php:651
+#: src/Admin/SettingsTab.php:756
 msgid "The answer does not belong to a connection you started, or it took too long. Connect again."
 msgstr "A resposta não pertence a uma conexão iniciada por você, ou demorou demais. Conecte novamente."
 
-#: src/Admin/SettingsTab.php:652
+#: src/Admin/SettingsTab.php:757
 msgid "Stackin only connects a store whose admin address uses HTTPS."
 msgstr "A Stackin só conecta uma loja cujo endereço de administração usa HTTPS."
 
-#: src/Admin/SettingsTab.php:653
+#: src/Admin/SettingsTab.php:758
 msgid "Stackin received too many connection requests from this server. Try again in one hour."
 msgstr "A Stackin recebeu pedidos de conexão demais deste servidor. Tente novamente em uma hora."
 
-#: src/Admin/SettingsTab.php:654
+#: src/Admin/SettingsTab.php:759
 msgid "Stackin did not answer. Try again."
 msgstr "A Stackin não respondeu. Tente novamente."
 
-#: src/Admin/SettingsTab.php:655
+#: src/Admin/SettingsTab.php:760
 msgid "No company was approved. Connect again and choose one company."
 msgstr "Nenhuma empresa foi aprovada. Conecte novamente e escolha uma empresa."
 
-#: src/Admin/SettingsTab.php:656
+#: src/Admin/SettingsTab.php:761
 msgid "More than one company was approved. Connect again and choose only the company of this store."
 msgstr "Mais de uma empresa foi aprovada. Conecte novamente e escolha somente a empresa desta loja."
 
-#: src/Admin/SettingsTab.php:657
+#: src/Admin/SettingsTab.php:762
 msgid "A permission the plugin needs was not approved. Connect again and keep all of them."
 msgstr "Uma permissão de que o plugin precisa não foi aprovada. Conecte novamente e mantenha todas."
 
-#: src/Admin/SettingsTab.php:658
+#: src/Admin/SettingsTab.php:763
 msgid "Stackin refused the connection."
 msgstr "A Stackin recusou a conexão."
 
-#: src/Admin/SettingsTab.php:726
+#: src/Admin/SettingsTab.php:831
 msgid "You cannot manage the connection to Stackin."
 msgstr "Você não pode gerenciar a conexão com a Stackin."
 
@@ -455,6 +534,58 @@ msgstr "Informe a Inscrição Estadual (IE) com 2 a 14 dígitos, ou ISENTO."
 #: src/Checkout/FieldRules.php:117
 msgid "Enter the neighborhood with at least 2 characters."
 msgstr "Informe o bairro com pelo menos 2 caracteres."
+
+#: src/Images/ImageError.php:70
+msgid "The item at Stackin already has as many images as it takes, so the others stay only in the store."
+msgstr "O item na Stackin já tem o máximo de imagens, então as outras ficam só na loja."
+
+#: src/Images/ImageError.php:71
+msgid "An image is larger than Stackin takes."
+msgstr "Uma imagem é maior do que a Stackin aceita."
+
+#: src/Images/ImageError.php:72
+msgid "An image is of a type that Stackin does not take. Use JPEG, PNG or WebP, without animation."
+msgstr "Uma imagem é de um tipo que a Stackin não aceita. Use JPEG, PNG ou WebP, sem animação."
+
+#: src/Images/ImageError.php:73
+msgid "Stackin could not read an image. Save the file again and replace it."
+msgstr "A Stackin não conseguiu ler uma imagem. Salve o arquivo de novo e substitua a imagem."
+
+#: src/Images/ImageError.php:74
+msgid "Stackin cannot fetch an image from this site: it needs a public address with HTTPS."
+msgstr "A Stackin não consegue buscar uma imagem neste site: ele precisa de um endereço público com HTTPS."
+
+#: src/Images/ImageError.php:75
+msgid "Stackin did not receive an image from the address of this site. Check that the image opens without a password."
+msgstr "A Stackin não recebeu uma imagem do endereço deste site. Confira se a imagem abre sem senha."
+
+#: src/Images/ImageError.php:76
+msgid "An image of Stackin could not be downloaded, or is not the one Stackin described."
+msgstr "Uma imagem da Stackin não pôde ser baixada, ou não é a que a Stackin descreveu."
+
+#: src/Images/ImageError.php:77
+msgid "The media library of the store did not save an image of Stackin."
+msgstr "A biblioteca de mídia da loja não salvou uma imagem da Stackin."
+
+#: src/Images/ImageError.php:78
+msgid "The item at Stackin belongs to another product or to another store, so its images were not touched."
+msgstr "O item na Stackin pertence a outro produto ou a outra loja, então as imagens dele não foram alteradas."
+
+#: src/Images/ImageError.php:79
+msgid "The item was deleted at Stackin. The product enters the catalog again when it is sold."
+msgstr "O item foi excluído na Stackin. O produto entra de novo no catálogo quando for vendido."
+
+#: src/Images/ImageError.php:80
+msgid "Stackin refused the request about the images of this product."
+msgstr "A Stackin recusou a solicitação sobre as imagens deste produto."
+
+#: src/Images/ImageError.php:81
+msgid "Stackin is not taking images now. Try again later."
+msgstr "A Stackin não está recebendo imagens agora. Tente de novo mais tarde."
+
+#: src/Images/ImageError.php:82
+msgid "Stackin refused an image."
+msgstr "A Stackin recusou uma imagem."
 
 #: src/Invoice/ReasonText.php:34
 msgid "The order has no CPF or CNPJ of the buyer. Fill it in the order."
@@ -714,17 +845,73 @@ msgstr "A NF-e foi cancelada."
 msgid "The store issues only when someone asks. Choose Issue NF-e now in the actions of the order."
 msgstr "A loja emite somente quando alguém pede. Escolha Emitir NF-e agora nas ações do pedido."
 
-#: src/Order/OrderState.php:145
+#: src/Order/OrderState.php:148
 msgid "The payment failed."
 msgstr "O pagamento falhou."
 
-#: src/Order/OrderState.php:146
+#: src/Order/OrderState.php:149
 msgid "The order was refunded."
 msgstr "O pedido foi reembolsado."
 
-#: src/Order/OrderState.php:147
+#: src/Order/OrderState.php:150
 msgid "The order was moved to the trash."
 msgstr "O pedido foi movido para a lixeira."
+
+#: src/Privacy/PersonalData.php:69 src/Privacy/PersonalData.php:87
+msgid "Stackin NF-e orders"
+msgstr "Pedidos com NF-e da Stackin"
+
+#: src/Privacy/PersonalData.php:107 src/Privacy/PersonalData.php:222
+msgid "Stackin NF-e"
+msgstr "NF-e da Stackin"
+
+#: src/Privacy/PersonalData.php:108
+msgid "What the Stackin NF-e plugin keeps about the orders of this e-mail."
+msgstr "O que o plugin NF-e da Stackin guarda sobre os pedidos deste e-mail."
+
+#. translators: %s: order number.
+#: src/Privacy/PersonalData.php:145
+#, php-format
+msgid "The access key and the status of the NF-e of order %s were kept: they are a fiscal record that the merchant has to keep."
+msgstr "A chave de acesso e o status da NF-e do pedido %s foram mantidos: são um registro fiscal que o lojista precisa guardar."
+
+#. translators: 1: link to the privacy policy of Stackin, 2: link to its terms of use.
+#: src/Privacy/PersonalData.php:213
+#, php-format
+msgid "When an order is paid, or when the merchant asks for it, this store sends the data the NF-e needs to Stackin (https://stackin.io), the service that issues the invoice: the name, CPF or CNPJ, state registration, address, e-mail and phone of the buyer, and the products, quantities, prices, freight, discount and payment method of the order. Stackin issues the NF-e with them and sends it to the tax authority. Read the %1$s and the %2$s of Stackin."
+msgstr "Quando um pedido é pago, ou quando o lojista pede, esta loja envia à Stackin (https://stackin.io), o serviço que emite a nota, os dados de que a NF-e precisa: nome, CPF ou CNPJ, inscrição estadual, endereço, e-mail e telefone do comprador, e os produtos, quantidades, preços, frete, desconto e forma de pagamento do pedido. A Stackin emite a NF-e com eles e a envia à autoridade fiscal. Leia a %1$s e os %2$s da Stackin."
+
+#: src/Privacy/PersonalData.php:214
+msgid "privacy policy"
+msgstr "política de privacidade"
+
+#: src/Privacy/PersonalData.php:215
+msgid "terms of use"
+msgstr "termos de uso"
+
+#: src/Privacy/PersonalData.php:218
+msgid "The store keeps, in the order and in the account of the buyer, the CPF or CNPJ, the state registration, and the number and the neighborhood of the address that the checkout asked for. It also keeps the access key and the status of the NF-e. The request sent to Stackin stays in the order, encrypted, only until the outcome is known. When a buyer asks for the erasure of personal data, the store removes these fields and the request, and keeps the access key and the status of the NF-e, because the merchant has to keep the fiscal record."
+msgstr "A loja guarda, no pedido e na conta do comprador, o CPF ou CNPJ, a inscrição estadual, e o número e o bairro do endereço que o checkout pediu. Guarda também a chave de acesso e o status da NF-e. A requisição enviada à Stackin fica no pedido, criptografada, só até o resultado ser conhecido. Quando um comprador pede a exclusão dos dados pessoais, a loja remove esses campos e a requisição, e mantém a chave de acesso e o status da NF-e, porque o lojista precisa guardar o registro fiscal."
+
+#: src/Privacy/PersonalData.php:223
+msgid "Stackin NF-e for WooCommerce sends order data to Stackin to issue invoices. Adjust this text to how the store uses the plugin."
+msgstr "O Stackin NF-e for WooCommerce envia dados dos pedidos à Stackin para emitir notas fiscais. Ajuste este texto ao uso que a loja faz do plugin."
+
+#: src/Privacy/PersonalData.php:224
+msgid "Suggested text:"
+msgstr "Texto sugerido:"
+
+#: src/Privacy/PersonalData.php:324
+msgid "Order number"
+msgstr "Número do pedido"
+
+#: src/Privacy/PersonalData.php:330
+msgid "NF-e status"
+msgstr "Status da NF-e"
+
+#: src/Privacy/PersonalData.php:331
+msgid "NF-e access key"
+msgstr "Chave de acesso da NF-e"
 
 #: src/Requirements.php:73
 msgid "Stackin NF-e for WooCommerce needs WooCommerce to be active."
@@ -740,50 +927,18 @@ msgstr "O Stackin NF-e for WooCommerce precisa do WooCommerce %s ou mais recente
 msgid "Stackin NF-e for WooCommerce is incomplete: its bundled libraries are missing. Install it again from the release package."
 msgstr "O Stackin NF-e for WooCommerce está incompleto: faltam as bibliotecas que o acompanham. Instale-o novamente a partir do pacote da versão."
 
-#: src/Webhook/WebhookRoute.php:81
+#: src/Webhook/WebhookRoute.php:84
 msgid "The signature is not valid."
 msgstr "A assinatura não é válida."
 
-#: src/Webhook/WebhookRoute.php:87
+#: src/Webhook/WebhookRoute.php:90
 msgid "The delivery has no valid id."
 msgstr "A entrega não tem um identificador válido."
 
-#: src/Webhook/WebhookRoute.php:107
+#: src/Webhook/WebhookRoute.php:110
 msgid "The delivery was not queued. Send it again."
 msgstr "A entrega não entrou na fila. Envie de novo."
 
 #: stackin-nfe-for-woocommerce.php:36
 msgid "Stackin NF-e for WooCommerce needs PHP 8.1 or later."
 msgstr "O Stackin NF-e for WooCommerce precisa do PHP 8.1 ou mais recente."
-
-#: src/Admin/OrderInvoice.php
-msgid "Number:"
-msgstr "Número:"
-
-#: src/Admin/OrderInvoice.php
-msgid "Series:"
-msgstr "Série:"
-
-#: src/Admin/OrderInvoice.php
-msgid "Access key"
-msgstr "Chave de acesso"
-
-#: src/Admin/OrderInvoice.php
-msgid "Copy the access key"
-msgstr "Copiar a chave de acesso"
-
-#: src/Admin/OrderInvoice.php
-msgid "Download DANFE (PDF)"
-msgstr "Baixar o DANFE (PDF)"
-
-#: src/Admin/OrderInvoice.php
-msgid "You are not allowed to download this DANFE."
-msgstr "Você não tem permissão para baixar este DANFE."
-
-#: src/Admin/OrderInvoice.php
-msgid "This order has no authorized NF-e to download."
-msgstr "Este pedido não tem NF-e autorizada para baixar."
-
-#: src/Admin/OrderInvoice.php
-msgid "Stackin could not deliver the DANFE now. Try again in a moment."
-msgstr "A Stackin não conseguiu entregar o DANFE agora. Tente de novo em instantes."
