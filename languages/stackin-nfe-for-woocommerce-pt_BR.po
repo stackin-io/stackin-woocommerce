@@ -938,3 +938,19 @@ msgstr "A entrega não entrou na fila. Envie de novo."
 #: stackin-nfe-for-woocommerce.php:36
 msgid "Stackin NF-e for WooCommerce needs PHP 8.1 or later."
 msgstr "O Stackin NF-e for WooCommerce precisa do PHP 8.1 ou mais recente."
+
+#: src/Admin/SettingsTab.php:422
+msgid "Products"
+msgstr "Produtos"
+
+#: src/Admin/SettingsTab.php:423
+msgid "A product in the catalog of Stackin keeps its name, SKU and price in sync with its item. When both sides changed the same field, the store wins."
+msgstr "Um produto do catálogo da Stackin mantém nome, SKU e preço em sincronia com o item dele. Quando os dois lados mudaram o mesmo campo, vale a loja."
+
+#: src/Admin/SettingsTab.php:428
+msgid "Changes in the store"
+msgstr "Mudanças na loja"
+
+#: src/Admin/SettingsTab.php:429
+msgid "Send the name, SKU or price of a product to its item when it changes in the store. Only the field that changed is sent. Turning this on sends nothing by itself."
+msgstr "Enviar o nome, o SKU ou o preço de um produto ao item dele quando mudar na loja. Só o campo que mudou é enviado. Ligar esta opção não envia nada por si."

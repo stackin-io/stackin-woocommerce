@@ -945,3 +945,19 @@ msgstr ""
 #: stackin-nfe-for-woocommerce.php:36
 msgid "Stackin NF-e for WooCommerce needs PHP 8.1 or later."
 msgstr ""
+
+#: src/Admin/SettingsTab.php:422
+msgid "Products"
+msgstr ""
+
+#: src/Admin/SettingsTab.php:423
+msgid "A product in the catalog of Stackin keeps its name, SKU and price in sync with its item. When both sides changed the same field, the store wins."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:428
+msgid "Changes in the store"
+msgstr ""
+
+#: src/Admin/SettingsTab.php:429
+msgid "Send the name, SKU or price of a product to its item when it changes in the store. Only the field that changed is sent. Turning this on sends nothing by itself."
+msgstr ""

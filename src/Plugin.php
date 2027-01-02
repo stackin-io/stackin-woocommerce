@@ -38,6 +38,7 @@ use Stackin\WooCommerce\Order\OrderReport;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
 use Stackin\WooCommerce\Privacy\PersonalData;
+use Stackin\WooCommerce\Products\EditJob;
 use Stackin\WooCommerce\Webhook\WebhookJob;
 use Stackin\WooCommerce\Webhook\WebhookRoute;
 use WP_Textdomain_Registry;
@@ -127,6 +128,7 @@ final class Plugin {
 		InvoiceJob::unschedule();
 		SecondLook::unschedule();
 		ImageJob::unschedule();
+		EditJob::unschedule();
 
 		if ( array() === $this->requirements()->unmet() ) {
 			require_once $this->libraries();
@@ -174,6 +176,7 @@ final class Plugin {
 		$invoices->register();
 		( new SecondLook( $store, $invoices ) )->register();
 		( new ImageJob( $store, $accounts, new ImageSync( $api, new Media( new ImageDownload() ) ) ) )->register();
+		( new EditJob( $store, $api ) )->register();
 		( new OrderActions( $invoices ) )->register();
 		( new OrderInvoice( $store, $api ) )->register();
 		( new BlockCheckout( new FieldRules( $store ) ) )->register();

@@ -101,8 +101,73 @@ final class ProductLink {
 		return array(
 			'name'  => Text::line( Text::plain( $product->get_name() ), Catalog::DESCRIPTION ),
 			'sku'   => Text::line( (string) $product->get_sku(), Catalog::CODE ),
-			'price' => self::price( $product->get_price() ),
+			'price' => $product->is_type( 'variable' ) ? '' : self::price( $product->get_price() ),
 		);
+	}
+
+	/**
+	 * Fields of the store whose value is not the one last seen. A field with no value seen yet is not counted: there is nothing to compare it with.
+	 *
+	 * @param WC_Product $product Product.
+	 * @param Entry      $link    Link of the product in a scope.
+	 * @return list<string>
+	 */
+	public static function changed( WC_Product $product, array $link ): array {
+		$current = self::store_values( $product );
+		$changed = array();
+
+		foreach ( self::FIELDS as $field ) {
+			if ( isset( $link['store'][ $field ] ) && $link['store'][ $field ] !== $current[ $field ] ) {
+				$changed[] = $field;
+			}
+		}
+
+		return $changed;
+	}
+
+	/**
+	 * Records the values of the store that were never seen, which writes nothing anywhere.
+	 *
+	 * @param WC_Product $product Product.
+	 * @param string     $scope   Company and environment.
+	 * @return bool Whether something was recorded.
+	 */
+	public static function seed( WC_Product $product, string $scope ): bool {
+		$link = self::get( $product, $scope );
+
+		if ( null === $link ) {
+			return false;
+		}
+
+		$store = $link['store'] + self::store_values( $product );
+
+		if ( $store === $link['store'] ) {
+			return false;
+		}
+
+		self::save( $product, $scope, $link['id'], $store, $link['stackin'] );
+
+		return true;
+	}
+
+	/**
+	 * Ends the link of a scope, as when the item was deleted.
+	 *
+	 * @param WC_Product $product Product.
+	 * @param string     $scope   Company and environment.
+	 */
+	public static function forget( WC_Product $product, string $scope ): void {
+		$links = self::all( $product );
+
+		unset( $links[ $scope ] );
+
+		if ( array() === $links ) {
+			$product->delete_meta_data( self::META );
+		} else {
+			$product->update_meta_data( self::META, $links );
+		}
+
+		$product->save_meta_data();
 	}
 
 	/**

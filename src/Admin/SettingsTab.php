@@ -26,6 +26,7 @@ use Stackin\WooCommerce\Invoice\IssueSettings;
 use Stackin\WooCommerce\Invoice\RecipientAddress;
 use Stackin\WooCommerce\Panel\AccountStore;
 use Stackin\WooCommerce\Panel\Panel;
+use Stackin\WooCommerce\Products\Options;
 use Stackin\WooCommerce\Vendor\Stackin\Invoice;
 use WC_Product;
 
@@ -279,6 +280,7 @@ final class SettingsTab {
 		woocommerce_admin_fields( self::issue_settings() );
 		woocommerce_admin_fields( self::image_settings() );
 		$this->render_images( $connection );
+		woocommerce_admin_fields( self::product_settings() );
 
 		if ( FieldRules::has_a_checkout() ) {
 			woocommerce_admin_fields( self::checkout_settings() );
@@ -297,6 +299,7 @@ final class SettingsTab {
 
 		woocommerce_update_options( self::issue_settings() );
 		woocommerce_update_options( self::image_settings() );
+		woocommerce_update_options( self::product_settings() );
 
 		if ( FieldRules::has_a_checkout() ) {
 			woocommerce_update_options( self::checkout_settings() );
@@ -402,6 +405,33 @@ final class SettingsTab {
 			array(
 				'type' => 'sectionend',
 				'id'   => 'stackin_images',
+			),
+		);
+	}
+
+	/**
+	 * Settings of the products, as WooCommerce takes them.
+	 *
+	 * @return list<array<string, string>>
+	 */
+	private static function product_settings(): array {
+		return array(
+			array(
+				'type'  => 'title',
+				'id'    => 'stackin_products',
+				'title' => __( 'Products', 'stackin-nfe-for-woocommerce' ),
+				'desc'  => __( 'A product in the catalog of Stackin keeps its name, SKU and price in sync with its item. When both sides changed the same field, the store wins.', 'stackin-nfe-for-woocommerce' ),
+			),
+			array(
+				'type'    => 'checkbox',
+				'id'      => Options::SEND_EDITS,
+				'title'   => __( 'Changes in the store', 'stackin-nfe-for-woocommerce' ),
+				'desc'    => __( 'Send the name, SKU or price of a product to its item when it changes in the store. Only the field that changed is sent. Turning this on sends nothing by itself.', 'stackin-nfe-for-woocommerce' ),
+				'default' => 'no',
+			),
+			array(
+				'type' => 'sectionend',
+				'id'   => 'stackin_products',
 			),
 		);
 	}
