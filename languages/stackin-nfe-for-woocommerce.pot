@@ -945,3 +945,71 @@ msgstr ""
 #: stackin-nfe-for-woocommerce.php:36
 msgid "Stackin NF-e for WooCommerce needs PHP 8.1 or later."
 msgstr ""
+
+#: src/Admin/SettingsTab.php:422
+msgid "Products"
+msgstr ""
+
+#: src/Admin/SettingsTab.php:423
+msgid "A product in the catalog of Stackin keeps its name, SKU and price in sync with its item. When both sides changed the same field, the store wins."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:428
+msgid "Changes in the store"
+msgstr ""
+
+#: src/Admin/SettingsTab.php:429
+msgid "Send the name, SKU or price of a product to its item when it changes in the store. Only the field that changed is sent. Turning this on sends nothing by itself."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:483
+msgid "New products"
+msgstr ""
+
+#: src/Admin/SettingsTab.php:484
+msgid "Give an item in the catalog to a product as soon as it is published in the store, instead of when it is first sold. The item has no fiscal codes: you classify it at Stackin."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:490
+msgid "Inactive items"
+msgstr ""
+
+#: src/Admin/SettingsTab.php:491
+msgid "Take a product to draft when its item is inactive at Stackin, and publish it again when the item is active, if this plugin took it to draft. It happens when you click Update the products from Stackin. Stackin does not tell the store when an item changes."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:621
+msgid "A product that is already published enters the catalog with this button, whatever the option above says."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:622
+msgid "Send the products now"
+msgstr ""
+
+#: src/Admin/SettingsTab.php:623
+msgid "With Inactive items ticked, this button reads the items and takes to draft the products whose item is inactive."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:491
+msgid "Update the products from Stackin"
+msgstr ""
+
+#: src/Admin/SettingsTab.php:852
+msgid "The products without an item are being sent to the catalog in the background."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:853
+msgid "The products are already waiting to be sent."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:854
+msgid "The products are being updated from their items in the background."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:855
+msgid "The products are already waiting to be updated."
+msgstr ""
+
+#: src/Admin/SettingsTab.php:856
+msgid "Tick Inactive items and save before updating the products."
+msgstr ""
