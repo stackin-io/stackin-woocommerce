@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.0 — 2027-01-02
+
+### Features
+- **products:** sync product edits, add new store products, draft inactive items (#104)
+- **catalog:** link a product to one item per company and environment (#103)
+
 ## v0.4.0 — 2027-01-02
 
 ### Features
