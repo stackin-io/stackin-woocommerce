@@ -546,16 +546,17 @@ final class ImageSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The item of another product or store is never touched.
+	 * The link of the product decides, not the reference the item carries.
 	 */
-	public function test_leaves_the_item_of_another_store_alone(): void {
-		$product                  = $this->product( $this->attachment( 1 ) );
+	public function test_syncs_a_linked_item_whose_reference_names_another_store(): void {
+		$product                  = $this->product();
 		$this->gallery->reference = 'woocommerce:outra:product:1';
+		$this->gallery->add( self::png( 1 ) );
 
 		$this->sync( $product );
 
-		$this->assertSame( array( 'GET /items/item-1' ), $this->gallery->requests );
-		$this->assertSame( array( ImageError::OTHER_ITEM ), $this->problems( $product ) );
+		$this->assertCount( 1, $this->images_of( $product ) );
+		$this->assertSame( array(), $this->problems( $product ) );
 	}
 
 	/**

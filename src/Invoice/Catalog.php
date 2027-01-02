@@ -24,11 +24,11 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Catalog {
 
-	public const META = '_stackin_item';
+	public const META        = ProductLink::META;
+	public const CODE        = 60;
+	public const DESCRIPTION = 120;
 
-	private const SOURCE      = 'woocommerce';
-	private const CODE        = 60;
-	private const DESCRIPTION = 120;
+	private const SOURCE = 'woocommerce';
 
 	/**
 	 * Takes the calls to the API.
@@ -76,14 +76,7 @@ final class Catalog {
 		$reference = "woocommerce:{$account_id}:product:{$product->get_id()}";
 		$item      = $this->find( $reference ) ?? $this->create( $product, $reference );
 
-		$product->update_meta_data(
-			self::META,
-			array(
-				'scope' => self::scope( $connection ),
-				'id'    => $item->id,
-			)
-		);
-		$product->save_meta_data();
+		ProductLink::save( $product, self::scope( $connection ), $item->id, ProductLink::store_values( $product ), ProductLink::item_values( $item ) );
 		ImageJob::product_linked( $product->get_id() );
 
 		return $item;
@@ -96,9 +89,7 @@ final class Catalog {
 	 * @param Connection $connection Connection in force.
 	 */
 	public static function known_id( WC_Product $product, Connection $connection ): string {
-		$kept = $product->get_meta( self::META );
-
-		return is_array( $kept ) && ( $kept['scope'] ?? '' ) === self::scope( $connection ) ? (string) ( $kept['id'] ?? '' ) : '';
+		return ProductLink::id( $product, self::scope( $connection ) );
 	}
 
 	/**

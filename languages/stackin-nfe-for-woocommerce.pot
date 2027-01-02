@@ -572,10 +572,6 @@ msgstr ""
 msgid "The media library of the store did not save an image of Stackin."
 msgstr ""
 
-#: src/Images/ImageError.php:78
-msgid "The item at Stackin belongs to another product or to another store, so its images were not touched."
-msgstr ""
-
 #: src/Images/ImageError.php:79
 msgid "The item was deleted at Stackin. The product enters the catalog again when it is sold."
 msgstr ""
